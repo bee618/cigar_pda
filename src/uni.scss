@@ -1,0 +1,4 @@
+/* 设计稿按 360 宽画：p(16) = 设计稿 16px，按屏幕宽度等比缩放 */
+@function p($n) { @return $n * 2.0833rpx; }
+$ink: #15181d; $sub: #535a64; $line: #dfe3e8; $edge: #8d96a3; $bg: #eef1f5; $blue: #1560bd; $on: #e8f1fc;
+$red: #b3271e; $green: #17683f; $amber: #8a4b00;

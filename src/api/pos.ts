@@ -1,0 +1,64 @@
+import { http } from '@/utils/http'
+import { session } from '@/stores/session'
+import { encryptPassword, PURPOSE_LOGIN, PURPOSE_POS_CONFIRM } from '@/utils/crypto'
+
+export interface Desk {
+  id: number; name: string; area: string; seats: number; state: 'idle' | 'dining' | 'cleaning'; cart_count: number; unpaid_orders: number; unpaid_amount: number
+  session: null | { id: number; guests: number; member_id: number; member_name: string; opened_at: string }
+}
+export interface Member { id: number; nickname: string; remark_name?: string; phone: string; wallets?: Array<{ name: string; unit: string; balance: number }> }
+export interface MenuSku { id: number; name: string; barcode: string; price: number; stock: number | null; available: boolean; pack_qty: number; pack_unit: string }
+export interface MenuGoods { id: number; name: string; images: string[]; unit: string; available: boolean; is_private: number; skus: MenuSku[] }
+export interface MenuCategory { id: number; name: string; goods: MenuGoods[]; children: MenuCategory[] }
+export interface MenuCombo { id: number; name: string; price: number; available: boolean; image?: string; items: Array<{ name: string; sku_name: string; qty: number }> }
+export interface Menu { categories: MenuCategory[]; combos: MenuCombo[] }
+export interface DeskCart { desk_id: number; version: number; items: Array<{ key: string; qty: number; by: string }> }
+export interface OrderLine { id: number; goods_name: string; sku_name: string; qty: number; returned_qty?: number; amount: number; unit_price: number; pick_left?: number }
+export interface Order {
+  id: number; order_no: string; delivery_mode: string; delivery_mode_text: string; out_type: string; out_type_text: string; desk_name: string; status: number; pay_status: number; fulfil_status: number
+  payable_amount: number; pickup_code: string; receiver_name: string; receiver_phone: string; express_company: string; express_no: string; remark: string; staff_remark: string; created_at: string
+  lines?: OrderLine[]; logs?: Array<{ id: number; content: string; created_at: string }>; preview?: Array<{ goods_name: string; sku_name: string; qty: number }>
+}
+export type OutType = 'normal' | 'discount' | 'breakage' | 'hospitality' | 'trial' | 'internal'
+export const OUT_TYPES: Array<{ k: OutType; n: string; tip: string }> = [
+  { k: 'hospitality', n: '招待', tip: '按 0 元记，跟这桌一起结账。' },
+  { k: 'breakage', n: '破损', tip: '按 0 元记，成本算损耗。' },
+  { k: 'trial', n: '试抽', tip: '按 0 元记，成本算养护试抽。' },
+  { k: 'discount', n: '折扣', tip: '按折扣价出售。' },
+  { k: 'internal', n: '内购', tip: '按进价结算。' },
+]
+export const ORDER_STATUS: Record<number, string> = { 0: '待付款', 1: '进行中', 2: '已完成', 3: '已取消' }
+export const PAY_STATUS: Record<number, string> = { 0: '未付款', 1: '已付款', 2: '部分退款', 3: '已退款' }
+export const FULFIL: Record<string, string[]> = { dine_in: ['待出品', '出品中', '已上齐'], pickup: ['待备货', '待取货', '已取走'], delivery: ['待配送', '配送中', '已送达'], express: ['待发货', '已发货', '已签收'] }
+
+const quiet = { toast: false }
+
+export const pos = {
+  board: () => http.get<Desk[]>('cigar-store/pos/index', { outlet_id: session.outletId }),
+  open: (deskId: number, guests: number) => http.post<{ id: number }>('cigar-store/pos/open', { desk_id: deskId, guests }),
+  menu: () => http.get<Menu>(`cigar-store/pos/menu/${session.outletId}`),
+  cart: (deskId: number) => http.get<DeskCart>(`cigar-store/pos/desk-cart/${deskId}`),
+  cartSet: (deskId: number, key: string, qty: number) => http.post<DeskCart>(`cigar-store/pos/desk-cart/${deskId}`, { key, qty }, quiet),
+  cartClear: (deskId: number) => http.post<DeskCart>(`cigar-store/pos/desk-cart-clear/${deskId}`),
+  members: (keyword: string) => http.get<Member[]>('cigar-store/pos/member', { keyword }),
+  memberSms: (phone: string) => http.post<{ exists: boolean; member: Member | null }>('cigar-store/pos/member-sms', { phone }),
+  memberCreate: (data: { phone: string; code: string; nickname: string }) => http.post<Member>('cigar-store/pos/member-create', data),
+  bindMember: (sessionId: number, memberId: number) => http.post(`cigar-store/pos/session-member/${sessionId}`, { member_id: memberId }),
+  outReasons: () => http.get<{ out_reasons: string[] }>('cigar-store/pos/quick-texts'),
+  checkPin: async (pin: string) => http.post('cigar-store/pos/pin-verify', { confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }),
+  async place(data: Record<string, any>, pin = '') {
+    const body: Record<string, any> = { outlet_id: session.outletId, coupon_id: -1, ...data }
+    if (pin) body.confirm_password = await encryptPassword(pin, PURPOSE_POS_CONFIRM)
+    return http.post<Order>('cigar-store/pos/order', body, quiet)
+  },
+  orders: (params: { keyword?: string; page: number }) => http.get<{ items: Order[]; pageInfo: { totalPage: number } }>('cigar-store/pos/orders', { outlet_id: session.outletId, pageSize: 20, ...params }),
+  order: (id: number) => http.get<Order>(`cigar-store/pos/order/${id}`),
+}
+
+export const auth = {
+  async login(username: string, password: string, captcha: { key: string; code: string } | null) {
+    return http.post<{ token: string; user: { id: number; username: string; nickname: string } }>('system/auth/login', { username, password: await encryptPassword(password, PURPOSE_LOGIN), captcha_key: captcha?.key, captcha_code: captcha?.code }, { anonymous: true })
+  },
+  codes: () => http.get<string[]>('system/auth/codes'),
+  logout: () => http.post('system/auth/logout', undefined, quiet),
+}

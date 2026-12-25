@@ -1,0 +1,26 @@
+import { reactive, watch } from 'vue'
+
+export interface Settings {
+  /** broadcast 系统广播（推荐）；keyboard 键盘输出 */
+  scanMode: 'broadcast' | 'keyboard'
+  /** 广播名和取值的字段名，iData 出厂是这两个 */
+  scanAction: string
+  scanExtra: string
+  /** 扫一次加 1 支 / 1 盒。单支和整盒是同一个条码，要靠这个区分 */
+  step: 'pcs' | 'pack'
+  /** 入库、调拨扫到商品就直接填满还差的数量 */
+  fill: boolean
+  /** 入库时指导放到哪个货位 */
+  guide: boolean
+  sound: boolean
+  vibrate: boolean
+}
+
+const DEFAULTS: Settings = {
+  scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
+  step: 'pcs', fill: false, guide: true, sound: true, vibrate: true,
+}
+
+export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })
+
+watch(settings, () => uni.setStorageSync('pda.settings', { ...settings }), { deep: true })

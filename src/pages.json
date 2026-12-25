@@ -1,0 +1,24 @@
+{
+  "easycom": { "autoscan": true },
+  "pages": [
+    { "path": "pages/home/home" },
+    { "path": "pages/login/login" },
+    { "path": "pages/settings/settings" },
+    { "path": "pages/sell/desks" },
+    { "path": "pages/sell/cart" },
+    { "path": "pages/sell/confirm" },
+    { "path": "pages/sell/done" },
+    { "path": "pages/pick/list" },
+    { "path": "pages/pick/pick" },
+    { "path": "pages/bill/list" },
+    { "path": "pages/bill/bill" },
+    { "path": "pages/stock/move" },
+    { "path": "pages/take/list" },
+    { "path": "pages/take/count" },
+    { "path": "pages/query/bin" },
+    { "path": "pages/query/goods" },
+    { "path": "pages/query/orders" },
+    { "path": "pages/query/order" }
+  ],
+  "globalStyle": { "navigationStyle": "custom", "navigationBarTextStyle": "white", "navigationBarTitleText": "雪茄馆 PDA", "backgroundColor": "#eef1f5", "app-plus": { "bounce": "none" } }
+}

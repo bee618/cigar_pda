@@ -1,0 +1,49 @@
+<template>
+  <p-page title="系统设置" :shop="false">
+    <view class="sec">扫码</view>
+    <view class="card">
+      <p-kv k="扫一次加" :v="settings.step === 'pcs' ? '1 支' : '1 盒'" c="blue" arr @go="settings.step = settings.step === 'pcs' ? 'pack' : 'pcs'" />
+      <p-kv k="扫码方式" :v="settings.scanMode === 'broadcast' ? '系统广播' : '键盘输出'" c="blue" arr @go="mode" />
+      <template v-if="settings.scanMode === 'broadcast'">
+        <p-kv k="广播名"><input v-model="settings.scanAction" class="ri" @blur="listenBroadcast" /></p-kv>
+        <p-kv k="字段名"><input v-model="settings.scanExtra" class="ri" @blur="listenBroadcast" /></p-kv>
+        <p-kv k="把扫描头改成广播输出" c="blue" arr @go="setOut" />
+      </template>
+      <p-kv k="扫码测试" :v="last || '扫一个条码试试'" :c="last ? 'green' : ''" />
+    </view>
+    <view class="hint">iData：打开 iScan，扫描设置 → 高级设置 → 结果发送方式 选“广播”。单支和整盒是同一个条码，整盒收货时把“扫一次加”改成 1 盒。</view>
+    <view class="sec">入库</view>
+    <view class="card">
+      <p-kv k="指导货位" :v="settings.guide ? '开' : '关'" c="blue" arr @go="settings.guide = !settings.guide" />
+      <p-kv k="扫到就填满还差的数量" :v="settings.fill ? '开' : '关'" c="blue" arr @go="settings.fill = !settings.fill" />
+    </view>
+    <view class="sec">提示</view>
+    <view class="card">
+      <p-kv k="提示音" :v="settings.sound ? '开' : '关'" c="blue" arr @go="settings.sound = !settings.sound" />
+      <p-kv k="振动" :v="settings.vibrate ? '开' : '关'" c="blue" arr @go="settings.vibrate = !settings.vibrate" />
+    </view>
+    <view class="sec">账号</view>
+    <view class="card"><p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /></view>
+  </p-page>
+</template>
+<script setup lang="ts">
+import { ref } from 'vue'
+import { auth } from '@/api/pos'
+import { clearLogin, session } from '@/stores/session'
+import { settings } from '@/stores/settings'
+import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
+import { useScan } from '@/utils/use-scan'
+import { beep, confirm, toast } from '@/utils/ui'
+
+const last = ref('')
+useScan((code) => { last.value = code; beep(true) })
+function mode() { settings.scanMode = settings.scanMode === 'broadcast' ? 'keyboard' : 'broadcast'; listenBroadcast() }
+function setOut() { useBroadcastOutput(); toast('已发给扫描头，扫一个条码试试') }
+async function logout() {
+  if (!(await confirm('退出登录？', '没提交的单据还在这台 PDA 上，下次登录可以接着做。', '退出'))) return
+  await auth.logout().catch(() => {})
+  clearLogin()
+  uni.reLaunch({ url: '/pages/login/login' })
+}
+</script>
+<style lang="scss" scoped>.ri { width: 100%; text-align: right; font-size: p(15); height: p(44); }</style>
