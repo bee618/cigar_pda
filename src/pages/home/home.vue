@@ -28,6 +28,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { erp } from '@/api/erp'
+import { pos, RETURNS } from '@/api/pos'
 import { dropDraft, myDrafts, type Draft } from '@/stores/drafts'
 import { allow, BUY, OTHER_IN, PICK, saveOutlet, session } from '@/stores/session'
 import { confirm, go } from '@/utils/ui'
@@ -35,7 +36,7 @@ import { confirm, go } from '@/utils/ui'
 /** 功能、图标、要哪个权限（和后台菜单按钮的权限码一致） */
 const MENU = [
   { n: '点单', c: '#b3271e', t: [{ k: 'sell', n: '点单', i: 'sell', url: '/pages/sell/desks', p: 'cigar-store.pos.index&cigar-store.pos.order' }, { k: 'orders', n: '订单查询', i: 'doc', url: '/pages/query/orders', p: 'cigar-store.pos.index' }] },
-  { n: '入库', c: '#1560bd', t: [{ k: 'orderIn', n: '订单入库', i: 'order', url: '/pages/bill/list?type=order-in', p: 'erp.purchase.in.create' }, { k: 'directIn', n: '直接入库', i: 'inb', url: '/pages/bill/bill?type=direct-in', p: `${BUY}|${OTHER_IN}` }, { k: 'transferIn', n: '调拨入库', i: 'tin', url: '/pages/bill/list?type=transfer-in', p: 'erp.stock.transfer-in.create' }] },
+  { n: '入库', c: '#1560bd', t: [{ k: 'orderIn', n: '订单入库', i: 'order', url: '/pages/bill/list?type=order-in', p: 'erp.purchase.in.create' }, { k: 'directIn', n: '直接入库', i: 'inb', url: '/pages/bill/bill?type=direct-in', p: `${BUY}|${OTHER_IN}` }, { k: 'transferIn', n: '调拨入库', i: 'tin', url: '/pages/bill/list?type=transfer-in', p: 'erp.stock.transfer-in.create' }, { k: 'return', n: '售后入库', i: 'putb', url: '/pages/return/list', p: 'cigar-store.pos.index&cigar-store.pos.refund' }] },
   { n: '出库', c: '#17683f', t: [{ k: 'pick', n: '拣货出库', i: 'pick', url: '/pages/pick/list', p: PICK }, { k: 'putBack', n: '放回柜里', i: 'putb', url: '/pages/pick/list?back=1', p: PICK }, { k: 'transferOut', n: '调拨出库', i: 'tin', url: '/pages/bill/list?type=transfer-out', p: 'erp.stock.transfer-out.create' }, { k: 'directOut', n: '直接出库', i: 'out', url: '/pages/bill/bill?type=direct-out', p: 'erp.stock.other-out.index&erp.stock.other-out.create' }] },
   { n: '仓内作业', c: '#a85a00', t: [{ k: 'mature', n: '养护转销售', i: 'care', url: '/pages/stock/move?ripe=1', p: 'erp.stock.shift.create&erp.stock.location' }, { k: 'move', n: '货位移动', i: 'move', url: '/pages/stock/move', p: 'erp.stock.shift.create&erp.stock.location' }, { k: 'take', n: '盘点单', i: 'plan', url: '/pages/take/list', p: 'erp.stock.take.index&erp.stock.take.count' }, { k: 'quick', n: '快速盘点', i: 'quick', url: '/pages/take/count', p: 'erp.stock.take.index&erp.stock.take.create&erp.stock.take.count&erp.stock.location' }, { k: 'bin', n: '货位查询', i: 'bin', url: '/pages/query/bin', p: 'erp.stock.location' }, { k: 'goods', n: '库存查询', i: 'find', url: '/pages/query/goods', p: 'erp.stock.index' }] },
   { n: '资产', c: '#5b3f9e', t: [{ k: 'asset', n: '资产盘点', i: 'plan', url: '/pages/asset/list', p: 'erp.asset.take.index&erp.asset.take.count' }] },
@@ -66,7 +67,7 @@ function refresh() {
   const has = (k: string) => tiles.value.some((t) => t.k === k)
   const jobs: Array<[string, () => Promise<number>]> = [
     ['orderIn', async () => (await erp.orderLines()).length], ['transferIn', async () => (await erp.waitIn()).length], ['transferOut', async () => (await erp.waitOut()).length],
-    ['pick', async () => (await erp.picks('wait')).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length], ['asset', async () => (await erp.assetTakes()).length],
+    ['pick', async () => (await erp.picks('wait')).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length], ['return', async () => (await pos.aftersales()).items.filter((a) => RETURNS.includes(a.type) && !a.is_cancel).length], ['asset', async () => (await erp.assetTakes()).length],
     ['mature', async () => (await erp.batches({ location_type: 'care' })).filter((b) => b.care_left === 0 && b.remain_qty > b.locked_qty).length],
   ]
   const id = session.outletId

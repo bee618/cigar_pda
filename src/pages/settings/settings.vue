@@ -20,6 +20,8 @@
     <view class="sec">提示</view>
     <view class="card">
       <p-kv k="提示音" :v="settings.sound ? '开' : '关'" c="blue" arr @go="settings.sound = !settings.sound" />
+      <p-kv k="语音播报" :v="VOICES[settings.voice]" c="blue" arr @go="pickVoice" />
+      <p-kv k="试听语音" arr @go="listen" />
       <p-kv k="振动" :v="settings.vibrate ? '开' : '关'" c="blue" arr @go="settings.vibrate = !settings.vibrate" />
     </view>
     <view class="sec">账号</view>
@@ -33,9 +35,19 @@ import { clearLogin, session } from '@/stores/session'
 import { settings } from '@/stores/settings'
 import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
 import { useScan } from '@/utils/use-scan'
-import { beep, confirm, toast } from '@/utils/ui'
+import { tryVoice } from '@/utils/speak'
+import { beep, choose, confirm, toast } from '@/utils/ui'
 
 const last = ref('')
+const VOICES = { all: '全部读', error: '只读错误', off: '关' }
+async function pickVoice() {
+  const keys = Object.keys(VOICES) as Array<keyof typeof VOICES>
+  const n = await choose(keys.map((k) => VOICES[k]))
+  if (n >= 0) settings.voice = keys[n]
+}
+async function listen() {
+  try { await tryVoice() } catch (e: any) { confirm('不能播报', e.message, '知道了', '关闭') }
+}
 useScan((code) => { last.value = code; beep(true) })
 function mode() { settings.scanMode = settings.scanMode === 'broadcast' ? 'keyboard' : 'broadcast'; listenBroadcast() }
 function setOut() { useBroadcastOutput(); toast('已发给扫描头，扫一个条码试试') }

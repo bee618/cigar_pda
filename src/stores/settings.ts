@@ -13,12 +13,14 @@ export interface Settings {
   /** 入库时指导放到哪个货位 */
   guide: boolean
   sound: boolean
+  /** 语音播报扫码结果：all 都读；error 只读错误；off 不读 */
+  voice: 'all' | 'error' | 'off'
   vibrate: boolean
 }
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, guide: true, sound: true, vibrate: true,
+  step: 'pcs', fill: false, guide: true, sound: true, voice: 'all', vibrate: true,
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })

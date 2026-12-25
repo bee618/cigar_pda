@@ -13,12 +13,24 @@ export interface MenuCategory { id: number; name: string; goods: MenuGoods[]; ch
 export interface MenuCombo { id: number; name: string; price: number; available: boolean; image?: string; items: Array<{ name: string; sku_name: string; qty: number }> }
 export interface Menu { categories: MenuCategory[]; combos: MenuCombo[] }
 export interface DeskCart { desk_id: number; version: number; items: Array<{ key: string; qty: number; by: string }> }
-export interface OrderLine { id: number; goods_name: string; sku_name: string; qty: number; returned_qty?: number; amount: number; unit_price: number; pick_left?: number }
+export interface OrderLine {
+  id: number; goods_name: string; sku_name: string; image: string; qty: number; returned_qty?: number; refunded_qty?: number; amount: number; unit_price: number; pick_left?: number
+  barcode: string; batch_stock: number; batches: Array<{ batch_no: string; qty: number; location_code?: string }>
+}
 export interface Order {
   id: number; order_no: string; delivery_mode: string; delivery_mode_text: string; out_type: string; out_type_text: string; desk_name: string; status: number; pay_status: number; fulfil_status: number
   payable_amount: number; pickup_code: string; receiver_name: string; receiver_phone: string; express_company: string; express_no: string; remark: string; staff_remark: string; created_at: string
+  stock_book: string; pending_aftersale?: { id: number; text: string } | null
   lines?: OrderLine[]; logs?: Array<{ id: number; content: string; created_at: string }>; preview?: Array<{ goods_name: string; sku_name: string; qty: number }>
 }
+/** 要把货收回来的售后类型 */
+export const RETURNS = ['return', 'exchange']
+export interface Aftersale {
+  id: number; apply_no: string; order_id: number; order_no: string; type: string; type_text: string; is_cancel: number; status: number; status_text: string; amount: number; reason: string
+  source: 'member' | 'staff'; creator_name: string; created_at: string; lines: Array<{ line_id: number; goods_name: string; sku_name: string; qty: number }> | null; refund: { status: number; status_text: string } | null
+}
+export interface RefundInfo { refundable: number; original: boolean }
+interface ReturnLine { line_id: number; qty?: number; check_qty: number; broken_qty: number }
 export type OutType = 'normal' | 'discount' | 'breakage' | 'hospitality' | 'trial' | 'internal'
 export const OUT_TYPES: Array<{ k: OutType; n: string; tip: string }> = [
   { k: 'hospitality', n: '招待', tip: '按 0 元记，跟这桌一起结账。' },
@@ -53,6 +65,14 @@ export const pos = {
   },
   orders: (params: { keyword?: string; page: number }) => http.get<{ items: Order[]; pageInfo: { totalPage: number } }>('cigar-store/pos/orders', { outlet_id: session.outletId, pageSize: 20, ...params }),
   order: (id: number) => http.get<Order>(`cigar-store/pos/order/${id}`),
+  /** 本店待处理的售后单 */
+  aftersales: () => http.get<{ items: Aftersale[] }>('cigar-store/pos/aftersales', { outlet_id: session.outletId, status: 0, pageSize: 100 }),
+  aftersale: (id: number) => http.get<Aftersale>(`cigar-store/pos/aftersale/${id}`),
+  refundInfo: (orderId: number) => http.get<RefundInfo>(`cigar-store/pos/refund-info/${orderId}`),
+  aftersaleCreate: async (orderId: number, data: { type: 'return'; received: 1; reason: string; amount?: number; method?: string; lines: ReturnLine[] }, pin: string) =>
+    http.post<Aftersale>(`cigar-store/pos/aftersale-create/${orderId}`, { ...data, confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }, quiet),
+  aftersaleApprove: async (id: number, data: { method?: string; lines: ReturnLine[] }, pin: string) =>
+    http.post<Aftersale>(`cigar-store/pos/aftersale-approve/${id}`, { ...data, confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }, quiet),
 }
 
 export const auth = {

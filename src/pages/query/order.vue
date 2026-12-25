@@ -7,7 +7,7 @@
       <view style="height: 16rpx" />
       <view class="card"><p-kv k="合计" :v="yuan(o.payable_amount)" c="ink" /><p-kv v-if="o.pickup_code" k="取货码" :v="o.pickup_code" c="ink" /><p-kv v-if="o.receiver_name" k="收货人" :v="`${o.receiver_name} ${o.receiver_phone}`" c="ink" /><p-kv v-if="o.express_no" k="快递" :v="`${o.express_company} ${o.express_no}`" c="ink" /><p-kv v-if="o.remark" k="备注" :v="o.remark" c="ink" /><p-kv v-if="o.staff_remark" k="原因" :v="o.staff_remark" c="ink" /></view>
       <template v-if="o.logs && o.logs.length"><view class="sec">记录</view><view class="card"><view v-for="l in o.logs" :key="l.id" class="ln"><text class="f1">{{ l.content }}</text><text class="m">{{ l.created_at.slice(5, 16) }}</text></view></view></template>
-      <view class="hint">收款、退款、售后请在 iPad 上做。</view>
+      <view class="hint">收款、退款、换货请在 iPad 上做；退货可以用“售后入库”。</view>
     </template>
     <template v-if="o && left && o.status < 2 && allow(PICK)" #foot><view class="foot"><view class="btn" role="button" @tap="go(`/pages/pick/pick?id=${o.id}`)">去拣货（{{ left }} 支）</view></view></template>
   </p-page>
