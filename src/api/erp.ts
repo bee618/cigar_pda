@@ -30,6 +30,13 @@ export interface TakeItem {
   id: number; location_id: number; location_name: string; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string
   rate: number; book_qty?: number; count_qty: number | null
 }
+/** 固定资产盘点。result：0 没盘 / 1 盘到；is_extra 账上在别的门店 */
+export interface AssetItem {
+  id: number; asset_id: number; no: string; name: string; brand: string; model: string; keeper_name: string; book_outlet_name: string; book_place: string
+  result: number; is_extra: number; moved: number; place: string; counted_at: string | null
+}
+export interface AssetTake { id: number; no: string; scope: string; status: number; total: number; found: number; extra: number; remark: string; creator_name: string; created_at: string }
+export interface AssetTakeDetail extends AssetTake { items: AssetItem[] }
 /** 哪种单据下按条码找商品（各用各的权限） */
 export type SkuApi = 'erp/purchase/in' | 'erp/stock/other-in' | 'erp/stock/other-out' | 'erp/stock/take'
 
@@ -67,4 +74,11 @@ export const erp = {
   takeCount: (id: number, lines: any[]) => http.put(`erp/stock/take/count/${id}`, { lines }, quiet),
   takeSubmit: (id: number, zeroRest: boolean) => http.put(`erp/stock/take/submit/${id}`, { zero_rest: zeroRest ? 1 : 0 }, quiet),
   takeClose: (id: number) => http.put(`erp/stock/take/close/${id}`, {}, quiet),
+
+  assetTakes: () => http.all<AssetTake>('erp/asset/take/index', { outlet_ids: [session.outletId], statuses: [1] }),
+  assetTake: (id: number) => http.get<AssetTakeDetail>(`erp/asset/take/info/${id}`),
+  assetTakeCreate: () => http.post<{ id: number }>('erp/asset/take/create', { ...outlet(), remark: 'PDA' }, quiet),
+  assetScan: (id: number, no: string, place: string) => http.put<{ item: AssetItem; repeat: boolean; total: number; found: number; extra: number }>(`erp/asset/take/scan/${id}`, { no, place }, quiet),
+  assetCount: (id: number, data: { item_id: number; found: number; place: string; remark: string }) => http.put(`erp/asset/take/count/${id}`, data, quiet),
+  assetFinish: (id: number) => http.put(`erp/asset/take/finish/${id}`, {}, quiet),
 }

@@ -15,6 +15,8 @@
     { "path": "pages/stock/move" },
     { "path": "pages/take/list" },
     { "path": "pages/take/count" },
+    { "path": "pages/asset/list" },
+    { "path": "pages/asset/count" },
     { "path": "pages/query/bin" },
     { "path": "pages/query/goods" },
     { "path": "pages/query/orders" },

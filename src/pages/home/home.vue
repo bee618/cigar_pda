@@ -38,6 +38,7 @@ const MENU = [
   { n: '入库', c: '#1560bd', t: [{ k: 'orderIn', n: '订单入库', i: 'order', url: '/pages/bill/list?type=order-in', p: 'erp.purchase.in.create' }, { k: 'directIn', n: '直接入库', i: 'inb', url: '/pages/bill/bill?type=direct-in', p: `${BUY}|${OTHER_IN}` }, { k: 'transferIn', n: '调拨入库', i: 'tin', url: '/pages/bill/list?type=transfer-in', p: 'erp.stock.transfer-in.create' }] },
   { n: '出库', c: '#17683f', t: [{ k: 'pick', n: '拣货出库', i: 'pick', url: '/pages/pick/list', p: PICK }, { k: 'putBack', n: '放回柜里', i: 'putb', url: '/pages/pick/list?back=1', p: PICK }, { k: 'transferOut', n: '调拨出库', i: 'tin', url: '/pages/bill/list?type=transfer-out', p: 'erp.stock.transfer-out.create' }, { k: 'directOut', n: '直接出库', i: 'out', url: '/pages/bill/bill?type=direct-out', p: 'erp.stock.other-out.index&erp.stock.other-out.create' }] },
   { n: '仓内作业', c: '#a85a00', t: [{ k: 'mature', n: '养护转销售', i: 'care', url: '/pages/stock/move?ripe=1', p: 'erp.stock.shift.create&erp.stock.location' }, { k: 'move', n: '货位移动', i: 'move', url: '/pages/stock/move', p: 'erp.stock.shift.create&erp.stock.location' }, { k: 'take', n: '盘点单', i: 'plan', url: '/pages/take/list', p: 'erp.stock.take.index&erp.stock.take.count' }, { k: 'quick', n: '快速盘点', i: 'quick', url: '/pages/take/count', p: 'erp.stock.take.index&erp.stock.take.create&erp.stock.take.count&erp.stock.location' }, { k: 'bin', n: '货位查询', i: 'bin', url: '/pages/query/bin', p: 'erp.stock.location' }, { k: 'goods', n: '库存查询', i: 'find', url: '/pages/query/goods', p: 'erp.stock.index' }] },
+  { n: '资产', c: '#5b3f9e', t: [{ k: 'asset', n: '资产盘点', i: 'plan', url: '/pages/asset/list', p: 'erp.asset.take.index&erp.asset.take.count' }] },
 ]
 const groups = computed(() => MENU.map((g) => ({ ...g, t: g.t.filter((t) => allow(t.p)) })).filter((g) => g.t.length))
 const tiles = computed(() => groups.value.flatMap((g) => g.t.map((t) => ({ ...t, c: g.c }))))
@@ -65,7 +66,7 @@ function refresh() {
   const has = (k: string) => tiles.value.some((t) => t.k === k)
   const jobs: Array<[string, () => Promise<number>]> = [
     ['orderIn', async () => (await erp.orderLines()).length], ['transferIn', async () => (await erp.waitIn()).length], ['transferOut', async () => (await erp.waitOut()).length],
-    ['pick', async () => (await erp.picks('wait')).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length],
+    ['pick', async () => (await erp.picks('wait')).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length], ['asset', async () => (await erp.assetTakes()).length],
     ['mature', async () => (await erp.batches({ location_type: 'care' })).filter((b) => b.care_left === 0 && b.remain_qty > b.locked_qty).length],
   ]
   const id = session.outletId
