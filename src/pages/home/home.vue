@@ -25,12 +25,13 @@
   </p-page>
 </template>
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { computed, reactive, ref, watch } from 'vue'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import { erp } from '@/api/erp'
 import { pos, RETURNS } from '@/api/pos'
 import { dropDraft, myDrafts, type Draft } from '@/stores/drafts'
 import { allow, BUY, OTHER_IN, PICK, saveOutlet, session } from '@/stores/session'
+import { notice } from '@/stores/notice'
 import { confirm, go } from '@/utils/ui'
 
 /** 功能、图标、要哪个权限（和后台菜单按钮的权限码一致） */
@@ -73,7 +74,10 @@ function refresh() {
   const id = session.outletId
   for (const [k, run] of jobs) if (has(k)) run().then((n) => { if (id === session.outletId) counts[k] = n }).catch(() => {})
 }
-onShow(refresh)
+let here = false
+onShow(() => { here = true; refresh() })
+onHide(() => { here = false })
+watch(() => notice.tick, () => { if (here) refresh() })
 </script>
 <style lang="scss" scoped>
 .ot { height: p(52); max-width: p(240); padding-left: p(14); display: flex; align-items: center; gap: p(2); font-size: p(17); font-weight: 700; } .ge { width: p(52); height: p(52); display: flex; align-items: center; justify-content: center; }

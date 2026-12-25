@@ -16,11 +16,13 @@ export interface Settings {
   /** 语音播报扫码结果：all 都读；error 只读错误；off 不读 */
   voice: 'all' | 'error' | 'off'
   vibrate: boolean
+  /** 新订单提醒：lock 锁屏也提醒；on 只在打开应用时；off 不提醒 */
+  notice: 'lock' | 'on' | 'off'
 }
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, guide: true, sound: true, voice: 'all', vibrate: true,
+  step: 'pcs', fill: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock',
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })

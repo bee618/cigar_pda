@@ -10,6 +10,7 @@
     { "path": "pages/sell/done" },
     { "path": "pages/pick/list" },
     { "path": "pages/pick/pick" },
+    { "path": "pages/pick/batch" },
     { "path": "pages/bill/list" },
     { "path": "pages/bill/bill" },
     { "path": "pages/stock/move" },

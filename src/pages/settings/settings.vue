@@ -24,15 +24,25 @@
       <p-kv k="试听语音" arr @go="listen" />
       <p-kv k="振动" :v="settings.vibrate ? '开' : '关'" c="blue" arr @go="settings.vibrate = !settings.vibrate" />
     </view>
+    <view class="sec">新订单</view>
+    <view class="card">
+      <p-kv k="新订单提醒" :v="NOTICES[settings.notice]" c="blue" arr @go="pickNotice" />
+      <p-kv v-if="settings.notice === 'lock'" k="允许后台运行" :v="bg ? '已允许' : '去允许'" :c="bg ? 'green' : 'red'" arr @go="askBackground" />
+      <p-kv v-if="settings.notice !== 'off'" k="试一条提醒" v="点了马上锁屏，5 秒后响" arr @go="test" />
+    </view>
+    <view class="hint">有新的要拣货的订单就响铃、读出来。锁屏也提醒会多用一些电；在系统里把应用划掉后收不到。</view>
     <view class="sec">账号</view>
     <view class="card"><p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /></view>
   </p-page>
 </template>
 <script setup lang="ts">
 import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { auth } from '@/api/pos'
 import { clearLogin, session } from '@/stores/session'
 import { settings } from '@/stores/settings'
+import { tryNotice } from '@/stores/notice'
+import { askBackground, backgroundAllowed } from '@/utils/notify'
 import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
 import { useScan } from '@/utils/use-scan'
 import { tryVoice } from '@/utils/speak'
@@ -45,6 +55,15 @@ async function pickVoice() {
   const n = await choose(keys.map((k) => VOICES[k]))
   if (n >= 0) settings.voice = keys[n]
 }
+const NOTICES = { lock: '锁屏也提醒', on: '只在打开时', off: '关' }
+const bg = ref(true)
+onShow(() => { bg.value = backgroundAllowed() })
+async function pickNotice() {
+  const keys = Object.keys(NOTICES) as Array<keyof typeof NOTICES>
+  const n = await choose(keys.map((k) => NOTICES[k]))
+  if (n >= 0) settings.notice = keys[n]
+}
+function test() { tryNotice(); toast('5 秒后提醒，现在可以锁屏') }
 async function listen() {
   try { await tryVoice() } catch (e: any) { confirm('不能播报', e.message, '知道了', '关闭') }
 }

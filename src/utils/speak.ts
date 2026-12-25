@@ -30,14 +30,15 @@ function start(): Promise<any> {
 }
 // #endif
 
-async function say(text: string) {
+/** queue = 排在正在读的后面，不打断 */
+export async function say(text: string, queue = false) {
   // #ifdef APP-PLUS
   const tts = await start()
-  tts.speak(text, 0, null)
+  tts.speak(text, queue ? 1 : 0, null)
   // #endif
   // #ifdef H5
   if (!window.speechSynthesis) throw new Error('这个浏览器不能播报')
-  window.speechSynthesis.cancel()
+  if (!queue) window.speechSynthesis.cancel()
   const u = new SpeechSynthesisUtterance(text)
   u.lang = 'zh-CN'
   window.speechSynthesis.speak(u)
