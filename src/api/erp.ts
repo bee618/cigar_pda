@@ -22,8 +22,9 @@ export interface Transfer { id: number; no: string; biz_date: string; status_tex
 export interface PickPlace { location_code: string; location_name: string; qty: number }
 export interface PickItem { sku_id: number; goods_name: string; sku_name: string; image: string; spec_code: string; barcode: string; qty: number; picked: number; left: number; places: PickPlace[]; taken: PickPlace[] }
 export interface PickOrder {
-  /** 店内：都拣完了，等店员在 iPad 上确认上齐；后台开了「拣完自动上齐」的不用 */
+  /** 店内：都拣完了，还没标记上齐 */
   ask_serve?: boolean
+  fulfil_status: number
   id: number; order_no: string; delivery_mode: string; delivery_mode_text: string; out_type_text: string; desk_name: string; pickup_code: string; receiver_name: string; remark: string; created_at: string
   left: number; picked: number; goods: string; items: PickItem[]; others: Array<{ goods_name: string; sku_name: string; qty: number }>
 }
@@ -68,6 +69,8 @@ export const erp = {
   pick: (id: number) => http.get<PickOrder>(`erp/stock/pick/info/${id}`),
   pickBin: (id: number, code: string) => http.get<{ id: number; code: string; path: string }>(`erp/stock/pick/location/${id}`, { location_code: code }, quiet),
   pickOut: (id: number, data: { location_code: string; barcode: string; qty: number }) => http.post<PickOrder>(`erp/stock/pick/out/${id}`, data, quiet),
+  /** 店内订单拣完后标记上齐，只标扫码拣的商品 */
+  pickServe: (id: number) => http.post<PickOrder>(`erp/stock/pick/serve/${id}`, {}, quiet),
   pickBack: (id: number, data: { location_code: string; barcode: string; qty: number }) => http.post<PickOrder>(`erp/stock/pick/back/${id}`, data, quiet),
 
   takes: () => http.all<Take>('erp/stock/take/index', { outlet_ids: [session.outletId], statuses: [1, 2] }),

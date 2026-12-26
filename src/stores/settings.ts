@@ -10,6 +10,8 @@ export interface Settings {
   step: 'pcs' | 'pack'
   /** 入库、调拨扫到商品就直接填满还差的数量 */
   fill: boolean
+  /** 店内订单拣完：开 = 直接标记上齐，关 = 弹窗询问 */
+  autoServe: boolean
   /** 入库时指导放到哪个货位 */
   guide: boolean
   sound: boolean
@@ -22,7 +24,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock',
+  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock',
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })

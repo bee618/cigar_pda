@@ -17,6 +17,9 @@
       <p-kv k="指导货位" :v="settings.guide ? '开' : '关'" c="blue" arr @go="settings.guide = !settings.guide" />
       <p-kv k="扫到就填满还差的数量" :v="settings.fill ? '开' : '关'" c="blue" arr @go="settings.fill = !settings.fill" />
     </view>
+    <view class="sec">拣货</view>
+    <view class="card"><p-kv k="拣完自动上齐" :v="settings.autoServe ? '开' : '关'" c="blue" arr @go="settings.autoServe = !settings.autoServe" /></view>
+    <view class="hint">店内订单：开，最后一支扫完就标记上齐，不能再放回柜里；关，拣完问一下。不用扫码的商品在 iPad 上确认。</view>
     <view class="sec">提示</view>
     <view class="card">
       <p-kv k="提示音" :v="settings.sound ? '开' : '关'" c="blue" arr @go="settings.sound = !settings.sound" />

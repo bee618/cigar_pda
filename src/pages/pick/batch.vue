@@ -13,11 +13,11 @@
         </p-item>
       </view>
       <template v-for="(o, n) in orders" :key="o.id"><view v-if="o.others.length" class="hint">{{ n + 1 }} 号不用扫码的：{{ o.others.map((x) => `${x.goods_name} ${x.sku_name}×${x.qty}`).join('、') }}</view></template>
-      <template v-if="orders.length && !left"><p-li v-for="(o, n) in orders" :key="o.id" :t="`${n + 1} 号 ${orderLabel(o)}`" :l="next(o)" :r="`${o.picked} 支`" @go="go(`/pages/pick/pick?id=${o.id}`)" /></template>
+      <template v-if="orders.length && !left"><p-li v-for="(o, n) in orders" :key="o.id" :t="`${n + 1} 号 ${orderLabel(o)}`" :l="nextText(o)" :r="`${o.picked} 支`" @go="go(`/pages/pick/pick?id=${o.id}`)" /></template>
     </view>
     <template v-if="orders.length && !left" #foot>
       <view class="okb">全部拣完，按编号分给各张订单</view>
-      <view class="foot"><view class="btn" role="button" @tap="goBack">拣下一批</view></view>
+      <view class="foot"><view v-if="toServe.length" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">拣下一批</view></view>
     </template>
     <template #over>
       <p-sheet v-model:show="on" :title="hit ? `${hit.goods_name} ${hit.sku_name}` : ''">
@@ -39,6 +39,7 @@ import { erp, type PickItem, type PickOrder } from '@/api/erp'
 import { binByCode, loadBins } from '@/stores/bins'
 import { orderLabel } from '@/stores/notice'
 import { speak } from '@/utils/speak'
+import { nextText, wantServe } from '@/utils/serve'
 import { useScan } from '@/utils/use-scan'
 import { back as goBack, confirm, go } from '@/utils/ui'
 
@@ -67,7 +68,6 @@ const bins = computed(() => {
   })))
   return [...map.values()].sort((a, b) => a.code.localeCompare(b.code))
 })
-const next = (o: PickOrder) => (o.delivery_mode === 'dine_in' ? (o.ask_serve ? '送到桌上后，在 iPad 上确认上齐' : '已自动上齐') : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了')
 
 const scan = useScan(async (code) => {
   if (!loc.value || binByCode(await loadBins(), code)) {
@@ -106,7 +106,17 @@ async function send(): Promise<[string, string]> {
       throw new Error(text)
     }
   }
+  if (!left.value && toServe.value.length) askServe()
   return [`${hit.value!.goods_name} ${hit.value!.sku_name} 放 ${done.join('、')}`, left.value ? `还差 ${left.value} 支` : '全部拣完']
+}
+/** 拣完、还没标记上齐的店内订单 */
+const toServe = computed(() => orders.value.filter((o) => o.ask_serve))
+async function askServe() { if (await wantServe(toServe.value)) serve() }
+async function serve() {
+  try {
+    for (const { id } of toServe.value) orders.value[orders.value.findIndex((o) => o.id === id)] = await erp.pickServe(id)
+    scan.ok('已标记上齐')
+  } catch (e: any) { confirm('没有全部标记上齐', e.message, '知道了', '关闭') }
 }
 async function submit() {
   if (busy.value || !total.value) return
