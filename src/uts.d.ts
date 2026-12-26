@@ -2,4 +2,5 @@
 declare module '@/uni_modules/cigar-alive' {
   export function startAlive(): void
   export function stopAlive(): void
+  export function isAlive(): boolean
 }

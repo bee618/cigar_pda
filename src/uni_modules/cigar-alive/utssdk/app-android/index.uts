@@ -12,6 +12,7 @@ import { UTSAndroid } from 'io.dcloud.uts'
 const CHANNEL = 'alive'
 // 订单通知用订单编号做编号，这里用负数，不会撞上
 const NOTICE_ID = -1
+let running = false
 
 /**
  * 前台服务：只负责在通知栏常驻一条，让系统知道应用还在工作，不停掉它。
@@ -24,8 +25,14 @@ class AliveService extends Service {
 
   override onStartCommand(_intent: Intent | null, _flags: Int, _startId: Int): Int {
     this.startForeground(NOTICE_ID.toInt(), this.notice())
+    running = true
     // 应用被系统杀掉后不单独拉起服务：没有应用代码，只剩一条假的通知
     return Service.START_NOT_STICKY
+  }
+
+  override onDestroy(): void {
+    running = false
+    super.onDestroy()
   }
 
   private notice(): Notification {
@@ -53,9 +60,13 @@ class AliveService extends Service {
 export function startAlive(): void {
   const context = UTSAndroid.getAppContext()!
   const intent = new Intent(context, AliveService().javaClass)
-  if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
-  else context.startService(intent)
+  const found = Build.VERSION.SDK_INT >= 26 ? context.startForegroundService(intent) : context.startService(intent)
+  // 系统找不到服务时不报错，只返回空
+  if (found == null) throw new Error('这个安装包里没有后台服务，要用云打包的 APK，不能用标准基座')
 }
+
+/** 服务现在是不是在运行。启动要一点时间，刚调完 startAlive 还是 false */
+export function isAlive(): boolean { return running }
 
 export function stopAlive(): void {
   const context = UTSAndroid.getAppContext()!

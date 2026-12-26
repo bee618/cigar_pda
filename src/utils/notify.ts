@@ -4,7 +4,7 @@
  */
 
 // #ifdef APP-PLUS
-import { startAlive, stopAlive } from '@/uni_modules/cigar-alive'
+import { isAlive, startAlive, stopAlive } from '@/uni_modules/cigar-alive'
 
 const CHANNEL = 'new_order'
 let locks: any[] = []
@@ -124,5 +124,15 @@ export function runInBackground(on: boolean) {
   // #ifdef APP-PLUS
   if (on) startAlive()
   else stopAlive()
+  // #endif
+}
+
+/** 上面的后台服务现在有没有在运行 */
+export function backgroundRunning(): boolean {
+  // #ifdef APP-PLUS
+  return isAlive()
+  // #endif
+  // #ifndef APP-PLUS
+  return true
   // #endif
 }

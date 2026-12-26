@@ -4,7 +4,7 @@ import { allow, PICK, session } from './session'
 import { settings } from './settings'
 import { ring, toast } from '@/utils/ui'
 import { say } from '@/utils/speak'
-import { clearLocal, keepAwake, pushLocal, runInBackground } from '@/utils/notify'
+import { backgroundRunning, clearLocal, keepAwake, pushLocal, runInBackground } from '@/utils/notify'
 import { on, watchLogin } from '@/utils/ws'
 
 /**
@@ -12,6 +12,9 @@ import { on, watchLogin } from '@/utils/ws'
  * tick 每次订单有变化加一，页面据此刷新。
  */
 export const notice = reactive({ tick: 0 })
+
+/** 后台服务的状态。fail 是启动不了的原因，在系统设置里显示 */
+export const background = reactive({ on: true, fail: '' })
 
 let shown = true
 let known: { key: string; ids: Set<number> } | null = null
@@ -69,7 +72,24 @@ export function startNotice() {
   on('order', changed)
   watchLogin()
   // 登录着、又选了锁屏也提醒，就一直开着；安卓 12 起不能等切到后台再开
-  watch(() => settings.notice === 'lock' && !!session.token, runInBackground, { immediate: true })
+  watch(() => settings.notice === 'lock' && !!session.token, switchBackground, { immediate: true })
+}
+
+/** 开、关后台服务。启动要一点时间，过一秒再看有没有起来 */
+export function switchBackground(on: boolean) {
+  background.fail = ''
+  try { runInBackground(on) } catch (e: any) {
+    background.fail = e.message
+    if (on) toast(`后台服务没启动：${e.message}`)
+  }
+  setTimeout(readBackground, 1000)
+}
+
+export function readBackground() {
+  try { background.on = backgroundRunning() } catch (e: any) {
+    background.on = false
+    background.fail = e.message
+  }
 }
 
 export function appShown() {
