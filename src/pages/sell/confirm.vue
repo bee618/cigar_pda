@@ -34,6 +34,7 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { OUT_TYPES, pos, type OutType } from '@/api/pos'
 import { clearSold, count, memberText, picked, sell, total } from '@/stores/sell'
+import { placedHere } from '@/stores/notice'
 import { submitBill } from '@/utils/submit'
 import { beep, home, toast, yuan } from '@/utils/ui'
 
@@ -72,6 +73,7 @@ async function place() {
   }, normal ? '' : pin.value), '订单', (e) => { err.value = e.message; beep(false) })
   busy.value = false
   if (!r) return
+  placedHere(r.data.id)
   clearSold()
   uni.redirectTo({ url: `/pages/sell/done?id=${r.data.id}` })
 }

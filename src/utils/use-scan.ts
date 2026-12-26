@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import { dropScanner, emitScan, takeScanner } from './scanner'
 import { HttpError } from './http'
+import { speak } from './speak'
 import { beep } from './ui'
 
 export interface Tip { kind: 'wait' | 'ok' | 'no' | 'off'; text: string; sub: string }
@@ -26,12 +27,14 @@ export function useScan(handler: ScanHandler, first = '', blocked?: () => string
   const put = (kind: Tip['kind'], text: string, sub = '') => Object.assign(tip, { kind, text, sub })
   const scan: Scan = {
     tip,
-    ok(text, sub) { put('ok', text, sub); beep(true) },
-    no(text, sub) { put('no', text, sub); beep(false) },
+    ok(text, sub) { put('ok', text, sub); beep(true); speak(text, true) },
+    no(text, sub) { put('no', text, sub); beep(false); speak(text, false) },
     wait(text, sub) { put('wait', text, sub) },
     fail(e) {
-      put(e instanceof HttpError && e.net ? 'off' : 'no', e?.message || '没有成功，请重试')
+      const text = e?.message || '没有成功，请重试'
+      put(e instanceof HttpError && e.net ? 'off' : 'no', text)
       beep(false)
+      speak(text, false)
     },
     input: (code) => emitScan(code),
   }
@@ -41,6 +44,7 @@ export function useScan(handler: ScanHandler, first = '', blocked?: () => string
       const stop = blocked && blocked()
       if (stop) {
         beep(false)
+        speak(stop, false)
         uni.showToast({ title: stop, icon: 'none' })
         return
       }

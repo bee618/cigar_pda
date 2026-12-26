@@ -22,6 +22,9 @@ export interface Transfer { id: number; no: string; biz_date: string; status_tex
 export interface PickPlace { location_code: string; location_name: string; qty: number }
 export interface PickItem { sku_id: number; goods_name: string; sku_name: string; image: string; spec_code: string; barcode: string; qty: number; picked: number; left: number; places: PickPlace[]; taken: PickPlace[] }
 export interface PickOrder {
+  /** 店内：都拣完了，还没标记上齐 */
+  ask_serve?: boolean
+  fulfil_status: number
   id: number; order_no: string; delivery_mode: string; delivery_mode_text: string; out_type_text: string; desk_name: string; pickup_code: string; receiver_name: string; remark: string; created_at: string
   left: number; picked: number; goods: string; items: PickItem[]; others: Array<{ goods_name: string; sku_name: string; qty: number }>
 }
@@ -30,6 +33,13 @@ export interface TakeItem {
   id: number; location_id: number; location_name: string; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string
   rate: number; book_qty?: number; count_qty: number | null
 }
+/** 固定资产盘点。result：0 没盘 / 1 盘到；is_extra 账上在别的门店 */
+export interface AssetItem {
+  id: number; asset_id: number; no: string; name: string; brand: string; model: string; keeper_name: string; book_outlet_name: string; book_place: string
+  result: number; is_extra: number; moved: number; place: string; counted_at: string | null
+}
+export interface AssetTake { id: number; no: string; scope: string; status: number; total: number; found: number; extra: number; remark: string; creator_name: string; created_at: string }
+export interface AssetTakeDetail extends AssetTake { items: AssetItem[] }
 /** 哪种单据下按条码找商品（各用各的权限） */
 export type SkuApi = 'erp/purchase/in' | 'erp/stock/other-in' | 'erp/stock/other-out' | 'erp/stock/take'
 
@@ -59,6 +69,8 @@ export const erp = {
   pick: (id: number) => http.get<PickOrder>(`erp/stock/pick/info/${id}`),
   pickBin: (id: number, code: string) => http.get<{ id: number; code: string; path: string }>(`erp/stock/pick/location/${id}`, { location_code: code }, quiet),
   pickOut: (id: number, data: { location_code: string; barcode: string; qty: number }) => http.post<PickOrder>(`erp/stock/pick/out/${id}`, data, quiet),
+  /** 店内订单拣完后标记上齐，只标扫码拣的商品 */
+  pickServe: (id: number) => http.post<PickOrder>(`erp/stock/pick/serve/${id}`, {}, quiet),
   pickBack: (id: number, data: { location_code: string; barcode: string; qty: number }) => http.post<PickOrder>(`erp/stock/pick/back/${id}`, data, quiet),
 
   takes: () => http.all<Take>('erp/stock/take/index', { outlet_ids: [session.outletId], statuses: [1, 2] }),
@@ -67,4 +79,11 @@ export const erp = {
   takeCount: (id: number, lines: any[]) => http.put(`erp/stock/take/count/${id}`, { lines }, quiet),
   takeSubmit: (id: number, zeroRest: boolean) => http.put(`erp/stock/take/submit/${id}`, { zero_rest: zeroRest ? 1 : 0 }, quiet),
   takeClose: (id: number) => http.put(`erp/stock/take/close/${id}`, {}, quiet),
+
+  assetTakes: () => http.all<AssetTake>('erp/asset/take/index', { outlet_ids: [session.outletId], statuses: [1] }),
+  assetTake: (id: number) => http.get<AssetTakeDetail>(`erp/asset/take/info/${id}`),
+  assetTakeCreate: () => http.post<{ id: number }>('erp/asset/take/create', { ...outlet(), remark: 'PDA' }, quiet),
+  assetScan: (id: number, no: string, place: string) => http.put<{ item: AssetItem; repeat: boolean; total: number; found: number; extra: number }>(`erp/asset/take/scan/${id}`, { no, place }, quiet),
+  assetCount: (id: number, data: { item_id: number; found: number; place: string; remark: string }) => http.put(`erp/asset/take/count/${id}`, data, quiet),
+  assetFinish: (id: number) => http.put(`erp/asset/take/finish/${id}`, {}, quiet),
 }

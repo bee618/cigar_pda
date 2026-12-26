@@ -9,16 +9,18 @@
     <view v-if="edit" class="col">
       <input v-model="base" class="inp" placeholder="https://后台域名" @blur="setBase" /><text class="m">和电脑后台的网址一样，只填到域名</text>
     </view>
-    <view style="flex: 1" /><text class="m">版本 1.0.0</text>
+    <view style="flex: 1" /><text class="m">版本 {{ version }}</text>
   </view>
 </template>
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import manifest from '@/manifest.json'
 import { auth } from '@/api/pos'
 import { erp } from '@/api/erp'
 import { saveBase, saveCodes, saveOutlet, saveToken, saveUser, session } from '@/stores/session'
 import { home, toast } from '@/utils/ui'
 
+const version = manifest.versionName
 const name = ref(session.user?.username || '')
 const pwd = ref('')
 const base = ref(session.base)

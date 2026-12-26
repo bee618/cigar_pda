@@ -14,8 +14,8 @@
       <view v-if="back" class="hint">要放回原来的柜。</view>
     </view>
     <template v-if="o && !active" #foot>
-      <view class="okb">{{ back ? '没有要放回的了' : '全部拣完' }}<view class="m" style="color: #fff">{{ back ? '' : o.delivery_mode === 'dine_in' ? '送到桌上后，在 iPad 上确认上齐' : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了' }}</view></view>
-      <view class="foot"><view class="btn" role="button" @tap="goBack">{{ back ? '返回' : '拣下一张' }}</view></view>
+      <view class="okb">{{ back ? '没有要放回的了' : '全部拣完' }}<view class="m" style="color: #fff">{{ back ? '' : nextText(o) }}</view></view>
+      <view class="foot"><view v-if="!back && o.ask_serve && !settings.autoServe" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">{{ back ? '返回' : '拣下一张' }}</view></view>
     </template>
     <template #over>
       <p-qty :show="!!hit" :title="hit ? `${hit.goods_name} ${hit.sku_name}` : ''" :note="`${loc?.code || ''}，${back ? '放回' : '拿'}几支？`" :qty="hit ? limit(hit) : 0" :max="hit ? limit(hit) : 0" :min="1" @update:show="hit = null" @ok="submit" />
@@ -32,6 +32,8 @@ import { computed, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
 import { erp, type PickItem, type PickOrder, type PickPlace } from '@/api/erp'
 import { binByCode, free, loadBins, stockOf } from '@/stores/bins'
+import { settings } from '@/stores/settings'
+import { nextText, wantServe } from '@/utils/serve'
 import { useScan } from '@/utils/use-scan'
 import { back as goBack, confirm } from '@/utils/ui'
 
@@ -75,7 +77,15 @@ const scan = useScan(async (code) => {
 async function send(i: PickItem, qty: number): Promise<string> {
   const data = { location_code: loc.value!.code, barcode: i.barcode, qty }
   o.value = back.value ? await erp.pickBack(o.value!.id, data) : await erp.pickOut(o.value!.id, data)
+  if (!back.value && o.value.ask_serve) askServe()
   return `${i.goods_name} ${back.value ? '放回' : '出库'} ${qty} 支`
+}
+async function askServe() { if (await wantServe([o.value!])) serve() }
+async function serve() {
+  try {
+    o.value = await erp.pickServe(o.value!.id)
+    scan.ok(o.value.fulfil_status === 2 ? '已上齐' : '拣的已上齐', o.value.fulfil_status === 2 ? '' : '其他商品在 iPad 上确认')
+  } catch (e: any) { if (await confirm('没有标记上齐', `${e.message}。不重试的话，可以在 iPad 上确认。`, '重试', '关闭')) serve() }
 }
 async function submit(qty: number) {
   const i = hit.value!

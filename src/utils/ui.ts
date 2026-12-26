@@ -15,10 +15,8 @@ export function choose(items: string[]): Promise<number> {
 
 const sounds: Record<string, UniApp.InnerAudioContext> = {}
 
-/** 对：短高音 + 短震；错：两声低音 + 长震 */
-export function beep(ok: boolean) {
+function play(k: 'ok' | 'no' | 'new', vibrate: number) {
   if (settings.sound) {
-    const k = ok ? 'ok' : 'no'
     if (!sounds[k]) {
       sounds[k] = uni.createInnerAudioContext()
       sounds[k].src = `/static/${k}.wav`
@@ -27,9 +25,15 @@ export function beep(ok: boolean) {
     sounds[k].play()
   }
   // #ifdef APP-PLUS
-  if (settings.vibrate) plus.device.vibrate(ok ? 60 : 350)
+  if (settings.vibrate) plus.device.vibrate(vibrate)
   // #endif
 }
+
+/** 对：短高音 + 短震；错：两声低音 + 长震 */
+export const beep = (ok: boolean) => play(ok ? 'ok' : 'no', ok ? 60 : 350)
+
+/** 新订单：叮咚 */
+export const ring = () => play('new', 500)
 
 /** 分 → ¥1,234.5 */
 export const yuan = (cent: number | null | undefined) => `¥${(Number(cent || 0) / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`

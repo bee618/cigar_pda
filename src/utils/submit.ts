@@ -1,4 +1,5 @@
 import { HttpError } from './http'
+import { speak } from './speak'
 import { beep, confirm } from './ui'
 
 /**
@@ -11,6 +12,7 @@ export async function submitBill<T>(run: () => Promise<T>, where: string, fail: 
     const data = await run()
     uni.hideLoading()
     beep(true)
+    speak('提交成功', true)
     return { data }
   } catch (e) {
     uni.hideLoading()
