@@ -14,7 +14,7 @@
       <view v-if="back" class="hint">要放回原来的柜。</view>
     </view>
     <template v-if="o && !active" #foot>
-      <view class="okb">{{ back ? '没有要放回的了' : '全部拣完' }}<view class="m" style="color: #fff">{{ back ? '' : o.delivery_mode === 'dine_in' ? '送到桌上后，在 iPad 上确认上齐' : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了' }}</view></view>
+      <view class="okb">{{ back ? '没有要放回的了' : '全部拣完' }}<view class="m" style="color: #fff">{{ back ? '' : o.delivery_mode === 'dine_in' ? (o.ask_serve ? '送到桌上后，在 iPad 上确认上齐' : '已自动上齐') : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了' }}</view></view>
       <view class="foot"><view class="btn" role="button" @tap="goBack">{{ back ? '返回' : '拣下一张' }}</view></view>
     </template>
     <template #over>

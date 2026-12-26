@@ -67,7 +67,7 @@ const bins = computed(() => {
   })))
   return [...map.values()].sort((a, b) => a.code.localeCompare(b.code))
 })
-const next = (o: PickOrder) => (o.delivery_mode === 'dine_in' ? '送到桌上后，在 iPad 上确认上齐' : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了')
+const next = (o: PickOrder) => (o.delivery_mode === 'dine_in' ? (o.ask_serve ? '送到桌上后，在 iPad 上确认上齐' : '已自动上齐') : o.delivery_mode === 'pickup' ? '已自动备货完成，等顾客来取' : '可以打包发货了')
 
 const scan = useScan(async (code) => {
   if (!loc.value || binByCode(await loadBins(), code)) {

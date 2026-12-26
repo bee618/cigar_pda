@@ -22,6 +22,8 @@ export interface Transfer { id: number; no: string; biz_date: string; status_tex
 export interface PickPlace { location_code: string; location_name: string; qty: number }
 export interface PickItem { sku_id: number; goods_name: string; sku_name: string; image: string; spec_code: string; barcode: string; qty: number; picked: number; left: number; places: PickPlace[]; taken: PickPlace[] }
 export interface PickOrder {
+  /** 店内：都拣完了，等店员在 iPad 上确认上齐；后台开了「拣完自动上齐」的不用 */
+  ask_serve?: boolean
   id: number; order_no: string; delivery_mode: string; delivery_mode_text: string; out_type_text: string; desk_name: string; pickup_code: string; receiver_name: string; remark: string; created_at: string
   left: number; picked: number; goods: string; items: PickItem[]; others: Array<{ goods_name: string; sku_name: string; qty: number }>
 }
