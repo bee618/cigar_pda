@@ -1,0 +1,14 @@
+{
+  "id": "cigar-alive",
+  "displayName": "新订单后台接收",
+  "version": "1.0.0",
+  "description": "安卓前台服务：切到后台、锁屏后应用不被系统停掉，能继续收新订单",
+  "keywords": ["前台服务"],
+  "engines": { "HBuilderX": "^4.36" },
+  "dcloudext": { "type": "uts" },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {}
+  }
+}

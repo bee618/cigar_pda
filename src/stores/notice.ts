@@ -1,10 +1,10 @@
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { erp, type PickOrder } from '@/api/erp'
 import { allow, PICK, session } from './session'
 import { settings } from './settings'
 import { ring, toast } from '@/utils/ui'
 import { say } from '@/utils/speak'
-import { clearLocal, keepAwake, pushLocal } from '@/utils/notify'
+import { clearLocal, keepAwake, pushLocal, runInBackground } from '@/utils/notify'
 import { on, watchLogin } from '@/utils/ws'
 
 /**
@@ -68,6 +68,8 @@ export function startNotice() {
   on('open', changed)
   on('order', changed)
   watchLogin()
+  // 登录着、又选了锁屏也提醒，就一直开着；安卓 12 起不能等切到后台再开
+  watch(() => settings.notice === 'lock' && !!session.token, runInBackground, { immediate: true })
 }
 
 export function appShown() {

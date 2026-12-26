@@ -1,0 +1,63 @@
+import Service from 'android.app.Service'
+import Notification from 'android.app.Notification'
+import NotificationChannel from 'android.app.NotificationChannel'
+import NotificationManager from 'android.app.NotificationManager'
+import PendingIntent from 'android.app.PendingIntent'
+import Context from 'android.content.Context'
+import Intent from 'android.content.Intent'
+import Build from 'android.os.Build'
+import IBinder from 'android.os.IBinder'
+import { UTSAndroid } from 'io.dcloud.uts'
+
+const CHANNEL = 'alive'
+// 订单通知用订单编号做编号，这里用负数，不会撞上
+const NOTICE_ID = -1
+
+/**
+ * 前台服务：只负责在通知栏常驻一条，让系统知道应用还在工作，不停掉它。
+ * 收订单、提醒仍在应用自己的代码里。
+ */
+class AliveService extends Service {
+  constructor() { super() }
+
+  override onBind(_intent: Intent | null): IBinder | null { return null }
+
+  override onStartCommand(_intent: Intent | null, _flags: Int, _startId: Int): Int {
+    this.startForeground(NOTICE_ID.toInt(), this.notice())
+    // 应用被系统杀掉后不单独拉起服务：没有应用代码，只剩一条假的通知
+    return Service.START_NOT_STICKY
+  }
+
+  private notice(): Notification {
+    let builder: Notification.Builder
+    if (Build.VERSION.SDK_INT >= 26) {
+      const manager = this.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      // 低重要程度：不响、不弹
+      manager.createNotificationChannel(new NotificationChannel(CHANNEL, '后台接收新订单', NotificationManager.IMPORTANCE_LOW))
+      builder = new Notification.Builder(this, CHANNEL)
+    } else {
+      builder = new Notification.Builder(this)
+    }
+    const open = this.getPackageManager().getLaunchIntentForPackage(this.getPackageName())
+    const flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT.or(PendingIntent.FLAG_IMMUTABLE) : PendingIntent.FLAG_UPDATE_CURRENT
+    builder.setContentIntent(PendingIntent.getActivity(this, 0, open, flags))
+    builder.setSmallIcon(this.getApplicationInfo().icon)
+    builder.setContentTitle('正在接收新订单')
+    builder.setContentText('有新的要拣货的订单会提醒')
+    builder.setOngoing(true)
+    return builder.build()
+  }
+}
+
+/** 要在应用还在前台时调：安卓 12 起不让后台启动前台服务 */
+export function startAlive(): void {
+  const context = UTSAndroid.getAppContext()!
+  const intent = new Intent(context, AliveService().javaClass)
+  if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent)
+  else context.startService(intent)
+}
+
+export function stopAlive(): void {
+  const context = UTSAndroid.getAppContext()!
+  context.stopService(new Intent(context, AliveService().javaClass))
+}

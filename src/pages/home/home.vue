@@ -32,6 +32,8 @@ import { pos, RETURNS } from '@/api/pos'
 import { dropDraft, myDrafts, type Draft } from '@/stores/drafts'
 import { allow, BUY, OTHER_IN, PICK, saveOutlet, session } from '@/stores/session'
 import { notice } from '@/stores/notice'
+import { settings } from '@/stores/settings'
+import { askBackground, backgroundAllowed } from '@/utils/notify'
 import { confirm, go } from '@/utils/ui'
 
 /** 功能、图标、要哪个权限（和后台菜单按钮的权限码一致） */
@@ -75,7 +77,14 @@ function refresh() {
   for (const [k, run] of jobs) if (has(k)) run().then((n) => { if (id === session.outletId) counts[k] = n }).catch(() => {})
 }
 let here = false
-onShow(() => { here = true; refresh() })
+let asked = false
+/** 没允许后台运行的，锁屏一会儿就断网，收不到新订单。每次打开应用问一次 */
+async function askOnce() {
+  if (asked || !session.token || !allow(PICK) || settings.notice !== 'lock' || backgroundAllowed()) return
+  asked = true
+  if (await confirm('允许后台运行？', '不允许的话，锁屏或切到别的应用后收不到新订单。不需要提醒的，到系统设置里关掉“新订单提醒”。', '去允许')) askBackground()
+}
+onShow(() => { here = true; refresh(); askOnce() })
 onHide(() => { here = false })
 watch(() => notice.tick, () => { if (here) refresh() })
 </script>

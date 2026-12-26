@@ -4,6 +4,8 @@
  */
 
 // #ifdef APP-PLUS
+import { startAlive, stopAlive } from '@/uni_modules/cigar-alive'
+
 const CHANNEL = 'new_order'
 let locks: any[] = []
 const cls = (name: string): any => plus.android.importClass(name)
@@ -84,6 +86,28 @@ export function backgroundAllowed(): boolean {
   // #endif
 }
 
+/** 系统有没有允许本应用发通知 */
+export function noticeAllowed(): boolean {
+  // #ifdef APP-PLUS
+  // 安卓 7 才有这个开关
+  return cls('android.os.Build$VERSION').SDK_INT < 24 || !!service('notification').areNotificationsEnabled()
+  // #endif
+  // #ifndef APP-PLUS
+  return true
+  // #endif
+}
+
+/** 打开系统里本应用的设置页（通知、电池） */
+export function openAppSettings() {
+  // #ifdef APP-PLUS
+  const Intent = cls('android.content.Intent')
+  const Uri = cls('android.net.Uri')
+  const intent = new Intent('android.settings.APPLICATION_DETAILS_SETTINGS')
+  intent.setData(Uri.parse(`package:${main().getPackageName()}`))
+  main().startActivity(intent)
+  // #endif
+}
+
 /** 打开系统的“允许后台运行”询问框 */
 export function askBackground() {
   // #ifdef APP-PLUS
@@ -92,5 +116,13 @@ export function askBackground() {
   const intent = new Intent('android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS')
   intent.setData(Uri.parse(`package:${main().getPackageName()}`))
   main().startActivity(intent)
+  // #endif
+}
+
+/** 在通知栏常驻一条“正在接收新订单”（安卓前台服务），切到后台、锁屏后应用不会被系统停掉。要在应用打开着的时候调 */
+export function runInBackground(on: boolean) {
+  // #ifdef APP-PLUS
+  if (on) startAlive()
+  else stopAlive()
   // #endif
 }

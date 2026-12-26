@@ -28,9 +28,10 @@
     <view class="card">
       <p-kv k="新订单提醒" :v="NOTICES[settings.notice]" c="blue" arr @go="pickNotice" />
       <p-kv v-if="settings.notice === 'lock'" k="允许后台运行" :v="bg ? '已允许' : '去允许'" :c="bg ? 'green' : 'red'" arr @go="askBackground" />
+      <p-kv v-if="settings.notice === 'lock'" k="允许发通知" :v="nt ? '已允许' : '去允许'" :c="nt ? 'green' : 'red'" arr @go="openAppSettings" />
       <p-kv v-if="settings.notice !== 'off'" k="试一条提醒" v="点了马上锁屏，5 秒后响" arr @go="test" />
     </view>
-    <view class="hint">有新的要拣货的订单就响铃、读出来。锁屏也提醒会多用一些电；在系统里把应用划掉后收不到。</view>
+    <view class="hint">有新的要拣货的订单就响铃、读出来。选“锁屏也提醒”时通知栏会一直有一条“正在接收新订单”，不要关掉它，会多用一些电；在系统里把应用划掉后收不到。</view>
     <view class="sec">账号</view>
     <view class="card"><p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /></view>
   </p-page>
@@ -42,7 +43,7 @@ import { auth } from '@/api/pos'
 import { clearLogin, session } from '@/stores/session'
 import { settings } from '@/stores/settings'
 import { tryNotice } from '@/stores/notice'
-import { askBackground, backgroundAllowed } from '@/utils/notify'
+import { askBackground, backgroundAllowed, noticeAllowed, openAppSettings } from '@/utils/notify'
 import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
 import { useScan } from '@/utils/use-scan'
 import { tryVoice } from '@/utils/speak'
@@ -57,7 +58,8 @@ async function pickVoice() {
 }
 const NOTICES = { lock: '锁屏也提醒', on: '只在打开时', off: '关' }
 const bg = ref(true)
-onShow(() => { bg.value = backgroundAllowed() })
+const nt = ref(true)
+onShow(() => { bg.value = backgroundAllowed(); nt.value = noticeAllowed() })
 async function pickNotice() {
   const keys = Object.keys(NOTICES) as Array<keyof typeof NOTICES>
   const n = await choose(keys.map((k) => NOTICES[k]))
