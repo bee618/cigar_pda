@@ -9,10 +9,11 @@ import { settings } from './stores/settings'
 import { appHidden, appShown, startNotice } from './stores/notice'
 
 onLaunch(() => {
-  listenBroadcast()
-  startNotice()
   if (session.token) http.get('api/system/upload/thumb-rules', undefined, { toast: false, anonymous: true }).then(setThumbRules).catch(() => {})
   else uni.reLaunch({ url: '/pages/login/login' })
+  startNotice()
+  // 直接调系统接口的放最后，出错也不影响打开页面
+  listenBroadcast()
 })
 onShow(() => { startTokenRefresh(); appShown() })
 onHide(() => {
