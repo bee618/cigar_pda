@@ -15,7 +15,7 @@
     </view>
     <template v-if="o && !active" #foot>
       <view class="okb">{{ back ? '没有要放回的了' : '全部拣完' }}<view class="m" style="color: #fff">{{ back ? '' : nextText(o) }}</view></view>
-      <view class="foot"><view v-if="!back && o.ask_serve" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">{{ back ? '返回' : '拣下一张' }}</view></view>
+      <view class="foot"><view v-if="!back && o.ask_serve && !settings.autoServe" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">{{ back ? '返回' : '拣下一张' }}</view></view>
     </template>
     <template #over>
       <p-qty :show="!!hit" :title="hit ? `${hit.goods_name} ${hit.sku_name}` : ''" :note="`${loc?.code || ''}，${back ? '放回' : '拿'}几支？`" :qty="hit ? limit(hit) : 0" :max="hit ? limit(hit) : 0" :min="1" @update:show="hit = null" @ok="submit" />
@@ -32,6 +32,7 @@ import { computed, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
 import { erp, type PickItem, type PickOrder, type PickPlace } from '@/api/erp'
 import { binByCode, free, loadBins, stockOf } from '@/stores/bins'
+import { settings } from '@/stores/settings'
 import { nextText, wantServe } from '@/utils/serve'
 import { useScan } from '@/utils/use-scan'
 import { back as goBack, confirm } from '@/utils/ui'
@@ -84,7 +85,7 @@ async function serve() {
   try {
     o.value = await erp.pickServe(o.value!.id)
     scan.ok(o.value.fulfil_status === 2 ? '已上齐' : '拣的已上齐', o.value.fulfil_status === 2 ? '' : '其他商品在 iPad 上确认')
-  } catch (e: any) { confirm('没有标记上齐', e.message, '知道了', '关闭') }
+  } catch (e: any) { if (await confirm('没有标记上齐', `${e.message}。不重试的话，可以在 iPad 上确认。`, '重试', '关闭')) serve() }
 }
 async function submit(qty: number) {
   const i = hit.value!

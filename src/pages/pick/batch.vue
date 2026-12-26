@@ -17,7 +17,7 @@
     </view>
     <template v-if="orders.length && !left" #foot>
       <view class="okb">全部拣完，按编号分给各张订单</view>
-      <view class="foot"><view v-if="toServe.length" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">拣下一批</view></view>
+      <view class="foot"><view v-if="toServe.length && !settings.autoServe" class="btn" role="button" @tap="serve">标记上齐</view><view class="btn" role="button" @tap="goBack">拣下一批</view></view>
     </template>
     <template #over>
       <p-sheet v-model:show="on" :title="hit ? `${hit.goods_name} ${hit.sku_name}` : ''">
@@ -39,6 +39,7 @@ import { erp, type PickItem, type PickOrder } from '@/api/erp'
 import { binByCode, loadBins } from '@/stores/bins'
 import { orderLabel } from '@/stores/notice'
 import { speak } from '@/utils/speak'
+import { settings } from '@/stores/settings'
 import { nextText, wantServe } from '@/utils/serve'
 import { useScan } from '@/utils/use-scan'
 import { back as goBack, confirm, go } from '@/utils/ui'
@@ -116,7 +117,7 @@ async function serve() {
   try {
     for (const { id } of toServe.value) orders.value[orders.value.findIndex((o) => o.id === id)] = await erp.pickServe(id)
     scan.ok('已标记上齐')
-  } catch (e: any) { confirm('没有全部标记上齐', e.message, '知道了', '关闭') }
+  } catch (e: any) { if (await confirm('没有全部标记上齐', `${e.message}。不重试的话，可以在 iPad 上确认。`, '重试', '关闭')) serve() }
 }
 async function submit() {
   if (busy.value || !total.value) return

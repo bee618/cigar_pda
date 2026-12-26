@@ -11,6 +11,7 @@ export const wantServe = async (list: PickOrder[]): Promise<boolean> =>
 export const nextText = (o: PickOrder) => {
   if (o.delivery_mode === 'pickup') return '已自动备货完成，等顾客来取'
   if (o.delivery_mode !== 'dine_in') return '可以打包发货了'
-  if (o.ask_serve) return '送到桌上后，标记上齐'
+  // 开了自动上齐的没有「标记上齐」按钮：这里是正在标记，或没标记成功、开开关以前拣完的
+  if (o.ask_serve) return settings.autoServe ? '还没标记上齐，可以在 iPad 上确认' : '送到桌上后，标记上齐'
   return o.fulfil_status === 2 ? '已上齐' : '拣的已上齐，其他商品在 iPad 上确认'
 }
