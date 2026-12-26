@@ -5,14 +5,41 @@ import NotificationManager from 'android.app.NotificationManager'
 import PendingIntent from 'android.app.PendingIntent'
 import Context from 'android.content.Context'
 import Intent from 'android.content.Intent'
+import AudioManager from 'android.media.AudioManager'
+import Uri from 'android.net.Uri'
+import WifiManager from 'android.net.wifi.WifiManager'
 import Build from 'android.os.Build'
 import IBinder from 'android.os.IBinder'
+import PowerManager from 'android.os.PowerManager'
+import Settings from 'android.provider.Settings'
 import { UTSAndroid } from 'io.dcloud.uts'
 
 const CHANNEL = 'alive'
 // 订单通知用订单编号做编号，这里用负数，不会撞上
 const NOTICE_ID = -1
+const ORDER_CHANNEL = 'order'
 let running = false
+let cpu: PowerManager.WakeLock | null = null
+let wifi: WifiManager.WifiLock | null = null
+
+function app(): Context { return UTSAndroid.getAppContext()! }
+function manager(): NotificationManager { return app().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+
+/** 点通知回到应用 */
+function openApp(context: Context): PendingIntent {
+  const open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName())
+  const flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT.or(PendingIntent.FLAG_IMMUTABLE) : PendingIntent.FLAG_UPDATE_CURRENT
+  return PendingIntent.getActivity(context, 0, open, flags)
+}
+
+/** 新订单的通知渠道：响铃、振动、在屏幕上方弹出，锁屏显示。安卓 13 起，第一次建渠道时系统会问要不要允许通知 */
+function orderChannel(): void {
+  if (Build.VERSION.SDK_INT < 26) return
+  const channel = new NotificationChannel(ORDER_CHANNEL, '新订单', NotificationManager.IMPORTANCE_HIGH)
+  channel.enableVibration(true)
+  channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC)
+  manager().createNotificationChannel(channel)
+}
 
 /**
  * 前台服务：只负责在通知栏常驻一条，让系统知道应用还在工作，不停掉它。
@@ -45,9 +72,7 @@ class AliveService extends Service {
     } else {
       builder = new Notification.Builder(this)
     }
-    const open = this.getPackageManager().getLaunchIntentForPackage(this.getPackageName())
-    const flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT.or(PendingIntent.FLAG_IMMUTABLE) : PendingIntent.FLAG_UPDATE_CURRENT
-    builder.setContentIntent(PendingIntent.getActivity(this, 0, open, flags))
+    builder.setContentIntent(openApp(this))
     builder.setSmallIcon(this.getApplicationInfo().icon)
     builder.setContentTitle('正在接收新订单')
     builder.setContentText('有新的要拣货的订单会提醒')
@@ -58,7 +83,7 @@ class AliveService extends Service {
 
 /** 要在应用还在前台时调：安卓 12 起不让后台启动前台服务 */
 export function startAlive(): void {
-  const context = UTSAndroid.getAppContext()!
+  const context = app()
   const intent = new Intent(context, AliveService().javaClass)
   const found = Build.VERSION.SDK_INT >= 26 ? context.startForegroundService(intent) : context.startService(intent)
   // 系统找不到服务时不报错，只返回空
@@ -69,6 +94,88 @@ export function startAlive(): void {
 export function isAlive(): boolean { return running }
 
 export function stopAlive(): void {
-  const context = UTSAndroid.getAppContext()!
+  const context = app()
   context.stopService(new Intent(context, AliveService().javaClass))
+}
+
+/** 通知发不出来、或者没有声音的原因；都正常返回空字符串 */
+export function noticeProblem(): string {
+  orderChannel()
+  if (Build.VERSION.SDK_INT >= 24 && !manager().areNotificationsEnabled()) return '系统没有允许通知'
+  if (Build.VERSION.SDK_INT >= 26) {
+    const level = manager().getNotificationChannel(ORDER_CHANNEL).getImportance()
+    if (level == NotificationManager.IMPORTANCE_NONE) return '“新订单”这类通知被关掉了'
+    if (level < NotificationManager.IMPORTANCE_DEFAULT) return '“新订单”这类通知被设成了静音'
+  }
+  if (Build.VERSION.SDK_INT >= 23 && manager().getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) return '开着勿扰模式'
+  const audio = app().getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  if (audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return 'PDA 设成了静音或振动'
+  if (audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION) == (0).toInt()) return '通知音量是 0'
+  return ''
+}
+
+/** 发一条新订单通知 */
+export function pushNotice(id: number, title: string, content: string): void {
+  orderChannel()
+  let builder: Notification.Builder
+  if (Build.VERSION.SDK_INT >= 26) builder = new Notification.Builder(app(), ORDER_CHANNEL)
+  else {
+    builder = new Notification.Builder(app())
+    builder.setPriority(Notification.PRIORITY_HIGH)
+    builder.setDefaults(Notification.DEFAULT_ALL)
+  }
+  builder.setContentIntent(openApp(app()))
+  builder.setSmallIcon(app().getApplicationInfo().icon)
+  builder.setContentTitle(title)
+  builder.setContentText(content)
+  builder.setAutoCancel(true)
+  builder.setVisibility(Notification.VISIBILITY_PUBLIC)
+  manager().notify(id.toInt(), builder.build())
+}
+
+/** 清掉新订单通知，常驻的那条系统不会清 */
+export function clearNotices(): void { manager().cancelAll() }
+
+/** 锁屏后不让 CPU 和 WiFi 睡着 */
+export function holdAwake(on: boolean): void {
+  if (cpu == null) {
+    const power = app().getSystemService(Context.POWER_SERVICE) as PowerManager
+    cpu = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, 'cigar_pda:notice')
+    cpu!.setReferenceCounted(false)
+    const net = app().getSystemService(Context.WIFI_SERVICE) as WifiManager
+    wifi = net.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, 'cigar_pda:notice')
+    wifi!.setReferenceCounted(false)
+  }
+  if (on) {
+    cpu!.acquire()
+    wifi!.acquire()
+  } else {
+    cpu!.release()
+    wifi!.release()
+  }
+}
+
+/** 系统有没有允许一直在后台运行（不受省电限制） */
+export function batteryFree(): boolean {
+  if (Build.VERSION.SDK_INT < 23) return true
+  return (app().getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(app().getPackageName())
+}
+
+function openPage(intent: Intent): void {
+  intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  app().startActivity(intent)
+}
+
+/** 系统的“允许后台运行”询问框 */
+export function askBattery(): void {
+  openPage(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse('package:' + app().getPackageName())))
+}
+
+/** 系统里本应用的通知设置 */
+export function openNoticeSettings(): void {
+  if (Build.VERSION.SDK_INT >= 26) {
+    const intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    intent.putExtra(Settings.EXTRA_APP_PACKAGE, app().getPackageName())
+    openPage(intent)
+  } else openPage(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse('package:' + app().getPackageName())))
 }

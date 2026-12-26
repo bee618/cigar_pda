@@ -2,8 +2,8 @@
   "name": "雪茄馆 PDA",
   "appid": "",
   "description": "雪茄馆仓库 PDA：点单、拣货、入库、调拨、盘点",
-  "versionName": "1.0.1",
-  "versionCode": "101",
+  "versionName": "1.0.2",
+  "versionCode": "102",
   "transformPx": false,
   "app-plus": {
     "usingComponents": true,

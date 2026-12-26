@@ -4,7 +4,7 @@ import { allow, PICK, session } from './session'
 import { settings } from './settings'
 import { ring, toast } from '@/utils/ui'
 import { say } from '@/utils/speak'
-import { backgroundRunning, clearLocal, keepAwake, pushLocal, runInBackground } from '@/utils/notify'
+import { backgroundRunning, clearLocal, keepAwake, pushLocal, runInBackground, whyNoNotice } from '@/utils/notify'
 import { on, watchLogin } from '@/utils/ws'
 
 /**
@@ -48,7 +48,8 @@ function tell(list: PickOrder[]) {
   const title = list.length > 1 ? `${list.length} 张新订单要拣货` : `新订单 ${orderLabel(o)}`
   if (!shown) {
     if (settings.notice !== 'lock') return
-    pushLocal(o.id, title, list.length > 1 ? list.map(orderLabel).join('、') : `${o.left} 支：${o.goods}`)
+    // 通知发不出来也要把语音读出来，原因留到设置页看
+    try { pushLocal(o.id, title, list.length > 1 ? list.map(orderLabel).join('、') : `${o.left} 支：${o.goods}`) } catch (e: any) { background.fail = `通知发不出：${e.message}` }
   } else {
     ring()
     toast(title)
@@ -74,6 +75,10 @@ export function startNotice() {
   // 登录着、又选了锁屏也提醒，就一直开着；安卓 12 起不能等切到后台再开
   watch(() => settings.notice === 'lock' && !!session.token, switchBackground, { immediate: true })
 }
+
+/** 上一次“试一条提醒”的结果 */
+export const trial = reactive({ text: '' })
+const clock = () => new Date().toTimeString().slice(0, 8)
 
 /** 开、关后台服务。启动要一点时间，过一秒再看有没有起来 */
 export function switchBackground(on: boolean) {
@@ -103,13 +108,31 @@ export function appHidden() {
   keepAwake(settings.notice === 'lock' && !!session.token)
 }
 
-/** 设置里试一条：5 秒后发，留时间锁屏 */
+/** 设置里试一条：5 秒后发，留时间锁屏。结果记下来，回到设置页能看到 */
 export function tryNotice() {
+  trial.text = '等 5 秒'
   keepAwake(true)
-  setTimeout(() => {
-    if (!shown) pushLocal(1, '新订单 测试', '看到这条说明锁屏能收到提醒')
-    else { ring(); toast('新订单 测试') }
-    say('新订单，测试', true).catch(() => {})
-    if (shown) keepAwake(false)
+  setTimeout(async () => {
+    const at = clock()
+    const result: string[] = []
+    if (shown) {
+      ring()
+      toast('新订单 测试')
+      result.push('应用开着，已响铃')
+      keepAwake(false)
+    } else {
+      try {
+        const why = whyNoNotice()
+        pushLocal(1, '新订单 测试', '看到这条说明锁屏能收到提醒')
+        result.push(why ? `通知发了，但是${why}` : '通知已发出')
+      } catch (e: any) { result.push(`通知发不出：${e.message}`) }
+    }
+    if (settings.voice === 'off') result.push('语音播报关着')
+    trial.text = `${at} ${result.join('；')}`
+    // 语音引擎可能很久才回答，先把通知的结果显示出来
+    if (settings.voice !== 'off') {
+      const voice = await say('新订单，测试', true).then(() => '；语音已播报', (e) => `；语音没播报：${e.message}`)
+      trial.text += voice
+    }
   }, 5000)
 }
