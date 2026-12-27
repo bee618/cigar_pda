@@ -13,11 +13,13 @@ export interface CipherPayload {
   ciphertext: string
 }
 
-/** 密码加密用途（须与后端一致）：登录 / 出库确认的操作密码 / 设置操作密码时的登录密码与新密码 */
+/** 密码加密用途（须与后端一致）：登录 / 出库确认的操作密码 / 设置时的登录密码 / 新操作密码 / 新手势 / 校验手势 */
 export const PURPOSE_LOGIN = 'system.auth.login.password'
 export const PURPOSE_POS_CONFIRM = 'cigar-store.pos.confirm'
 export const PURPOSE_PIN_LOGIN = 'cigar-store.pos.pin.login'
 export const PURPOSE_PIN_NEW = 'cigar-store.pos.pin.new'
+export const PURPOSE_GESTURE_NEW = 'cigar-store.pos.gesture.new'
+export const PURPOSE_GESTURE_CONFIRM = 'cigar-store.pos.gesture.confirm'
 
 /** RSA-OAEP 要的 20 字节随机数。App 里没有浏览器的 crypto，用系统的 UUID（安全随机数生成）凑 */
 function randomSeed(): string | undefined {

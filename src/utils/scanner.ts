@@ -6,6 +6,7 @@
  * 只交给当前页面处理。
  */
 import { settings } from '@/stores/settings'
+import { lock } from '@/stores/lock'
 
 type Handler = (code: string) => void
 
@@ -18,7 +19,8 @@ export function dropScanner(fn: Handler) { if (current === fn) current = null }
 
 export function emitScan(raw: string) {
   const code = String(raw || '').trim()
-  if (!code) return
+  // 锁着的时候扫码不处理
+  if (!code || lock.on) return
   // 扫描头偶尔一次发两遍：150 毫秒内同一个码只算一次
   const now = Date.now()
   if (code === last && now - lastAt < 150) return

@@ -1,6 +1,6 @@
 import { http } from '@/utils/http'
 import { session } from '@/stores/session'
-import { encryptPassword, PURPOSE_LOGIN, PURPOSE_POS_CONFIRM } from '@/utils/crypto'
+import { encryptPassword, PURPOSE_GESTURE_CONFIRM, PURPOSE_GESTURE_NEW, PURPOSE_LOGIN, PURPOSE_PIN_LOGIN, PURPOSE_PIN_NEW, PURPOSE_POS_CONFIRM } from '@/utils/crypto'
 
 export interface Desk {
   id: number; name: string; area: string; seats: number; state: 'idle' | 'dining' | 'cleaning'; cart_count: number; unpaid_orders: number; unpaid_amount: number
@@ -50,6 +50,10 @@ export const FULFIL: Record<string, string[]> = { dine_in: ['待出品', '出品
 
 const quiet = { toast: false }
 
+/** 确认身份的凭证：操作密码或手势，后台都认 */
+export interface Proof { type: 'pin' | 'gesture'; value: string }
+const sign = async (p: Proof) => (p.type === 'gesture' ? { type: 'gesture', ...(await encryptPassword(p.value, PURPOSE_GESTURE_CONFIRM)) } : encryptPassword(p.value, PURPOSE_POS_CONFIRM))
+
 export const pos = {
   board: () => http.get<Desk[]>('cigar-store/pos/index', { outlet_id: session.outletId }),
   open: (deskId: number, guests: number) => http.post<{ id: number }>('cigar-store/pos/open', { desk_id: deskId, guests }),
@@ -62,10 +66,16 @@ export const pos = {
   memberCreate: (data: { phone: string; code: string; nickname: string }) => http.post<Member>('cigar-store/pos/member-create', data),
   bindMember: (sessionId: number, memberId: number) => http.post(`cigar-store/pos/session-member/${sessionId}`, { member_id: memberId }),
   outReasons: () => http.get<{ out_reasons: string[] }>('cigar-store/pos/quick-texts'),
-  checkPin: async (pin: string) => http.post('cigar-store/pos/pin-verify', { confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }),
-  async place(data: Record<string, any>, pin = '') {
+  /** 手势画错的文字显示在手势上方，不弹提示 */
+  checkProof: async (p: Proof) => http.post('cigar-store/pos/pin-verify', { confirm_password: await sign(p) }, { toast: p.type === 'pin' }),
+  hasPin: () => http.get<{ is_set: boolean }>('cigar-store/pos/pin-status').then((r) => r.is_set),
+  setPin: async (password: string, pin: string) => http.post('cigar-store/pos/pin', { login_password: await encryptPassword(password, PURPOSE_PIN_LOGIN), pin: await encryptPassword(pin, PURPOSE_PIN_NEW) }),
+  hasGesture: () => http.get<{ is_set: boolean }>('cigar-store/pos/gesture-status').then((r) => r.is_set),
+  setGesture: async (password: string, gesture: string) => http.post('cigar-store/pos/gesture', { login_password: await encryptPassword(password, PURPOSE_PIN_LOGIN), gesture: await encryptPassword(gesture, PURPOSE_GESTURE_NEW) }, quiet),
+  unlock: async (gesture: string) => http.post('cigar-store/pos/gesture-verify', { confirm_password: await sign({ type: 'gesture', value: gesture }) }, quiet),
+  async place(data: Record<string, any>, proof: Proof | null) {
     const body: Record<string, any> = { outlet_id: session.outletId, coupon_id: -1, ...data }
-    if (pin) body.confirm_password = await encryptPassword(pin, PURPOSE_POS_CONFIRM)
+    if (proof) body.confirm_password = await sign(proof)
     return http.post<Order>('cigar-store/pos/order', body, quiet)
   },
   orders: (params: { keyword?: string; page: number }) => http.get<{ items: Order[]; pageInfo: { totalPage: number } }>('cigar-store/pos/orders', { outlet_id: session.outletId, pageSize: 20, ...params }),
@@ -76,15 +86,16 @@ export const pos = {
   gift: (code: string) => http.get<GiftOrder>('cigar-store/pos/points-order', { code }, quiet),
   giftVerify: (code: string, scan: { location_code?: string; barcode?: string } = {}) => http.post<GiftOrder>('cigar-store/pos/points-verify', { code, outlet_id: session.outletId, ...scan }, quiet),
   refundInfo: (orderId: number) => http.get<RefundInfo>(`cigar-store/pos/refund-info/${orderId}`),
-  aftersaleCreate: async (orderId: number, data: { type: 'return'; received: 1; reason: string; amount?: number; method?: string; lines: ReturnLine[] }, pin: string) =>
-    http.post<Aftersale>(`cigar-store/pos/aftersale-create/${orderId}`, { ...data, confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }, quiet),
-  aftersaleApprove: async (id: number, data: { method?: string; lines: ReturnLine[] }, pin: string) =>
-    http.post<Aftersale>(`cigar-store/pos/aftersale-approve/${id}`, { ...data, confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }, quiet),
+  aftersaleCreate: async (orderId: number, data: { type: 'return'; received: 1; reason: string; amount?: number; method?: string; lines: ReturnLine[] }, proof: Proof) =>
+    http.post<Aftersale>(`cigar-store/pos/aftersale-create/${orderId}`, { ...data, confirm_password: await sign(proof) }, quiet),
+  aftersaleApprove: async (id: number, data: { method?: string; lines: ReturnLine[] }, proof: Proof) =>
+    http.post<Aftersale>(`cigar-store/pos/aftersale-approve/${id}`, { ...data, confirm_password: await sign(proof) }, quiet),
 }
 
 export const auth = {
+  /** device=1：登录 30 天有效，使用中自动续期 */
   async login(username: string, password: string, captcha: { key: string; code: string } | null) {
-    return http.post<{ token: string; user: { id: number; username: string; nickname: string } }>('system/auth/login', { username, password: await encryptPassword(password, PURPOSE_LOGIN), captcha_key: captcha?.key, captcha_code: captcha?.code }, { anonymous: true })
+    return http.post<{ token: string; user: { id: number; username: string; nickname: string } }>('system/auth/login', { username, password: await encryptPassword(password, PURPOSE_LOGIN), captcha_key: captcha?.key, captcha_code: captcha?.code, device: 1 }, { anonymous: true })
   },
   codes: () => http.get<string[]>('system/auth/codes'),
   logout: () => http.post('system/auth/logout', undefined, quiet),

@@ -19,6 +19,10 @@ export interface Settings {
   /** 语音播报扫码结果：all 都读；error 只读错误；off 不读 */
   voice: 'all' | 'error' | 'off'
   vibrate: boolean
+  /** 离开应用多少分钟后，回来要画手势 */
+  lockAfter: number
+  /** 换会员、退货、招待出库这些要确认本人的，用手势还是数字的操作密码 */
+  confirmBy: 'gesture' | 'pin'
   /** 新订单提醒：lock 锁屏也提醒；on 只在打开应用时；off 不提醒 */
   notice: 'lock' | 'on' | 'off'
   /** 应用开着时，新订单响铃 */
@@ -29,7 +33,7 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock', ring: true, light: true,
+  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, lockAfter: 5, confirmBy: 'gesture', notice: 'lock', ring: true, light: true,
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })

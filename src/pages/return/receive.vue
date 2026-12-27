@@ -31,14 +31,14 @@
         </view>
         <template #foot><view class="btn lt" role="button" @tap="reviewOn = false">返回</view><view :class="['btn', { dis: busy || !reason.trim() }]" role="button" @tap="askPin">收货{{ paid ? '并退款' : '' }}</view></template>
       </p-sheet>
-      <p-pin v-model:show="pinOn" note="退货会动库存和钱，要操作密码" @ok="submit" />
+      <p-pin v-model:show="pinOn" note="退货会动库存和钱，要确认是你本人" @ok="submit" />
     </template>
   </p-page>
 </template>
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onBackPress, onLoad } from '@dcloudio/uni-app'
-import { pos, RETURNS, type Aftersale, type Order, type RefundInfo } from '@/api/pos'
+import { pos, RETURNS, type Aftersale, type Order, type Proof, type RefundInfo } from '@/api/pos'
 import { loadBins } from '@/stores/bins'
 import { can } from '@/stores/session'
 import { useScan } from '@/utils/use-scan'
@@ -102,7 +102,7 @@ function review() {
   reviewOn.value = true
 }
 function askPin() { if (!busy.value && reason.value.trim()) pinOn.value = true }
-async function submit(pin: string) {
+async function submit(proof: Proof) {
   pinOn.value = false
   if (busy.value) return
   busy.value = true
@@ -110,8 +110,8 @@ async function submit(pin: string) {
   const sorts = got.filter((l) => l.erp).map((l) => ({ line_id: l.id, check_qty: l.check, broken_qty: l.broken }))
   const how = paid.value && method.value !== 'original' ? { method: method.value } : {}
   const r = await submitBill(() => (apply.value
-    ? pos.aftersaleApprove(apply.value.id, { ...how, lines: sorts }, pin)
-    : pos.aftersaleCreate(o.value!.id, { type: 'return', received: 1, reason: reason.value.trim(), ...(paid.value ? { amount: amount.value } : {}), ...how, lines: got.map((l) => ({ line_id: l.id, qty: sum(l), check_qty: l.check, broken_qty: l.broken })) }, pin)),
+    ? pos.aftersaleApprove(apply.value.id, { ...how, lines: sorts }, proof)
+    : pos.aftersaleCreate(o.value!.id, { type: 'return', received: 1, reason: reason.value.trim(), ...(paid.value ? { amount: amount.value } : {}), ...how, lines: got.map((l) => ({ line_id: l.id, qty: sum(l), check_qty: l.check, broken_qty: l.broken })) }, proof)),
   '售后', (e) => { err.value = e.message; scan.fail(e) })
   busy.value = false
   if (!r) return
