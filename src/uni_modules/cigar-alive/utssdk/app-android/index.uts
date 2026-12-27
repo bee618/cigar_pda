@@ -21,6 +21,7 @@ const ORDER_CHANNEL = 'order'
 let running = false
 let cpu: PowerManager.WakeLock | null = null
 let wifi: WifiManager.WifiLock | null = null
+let screen: PowerManager.WakeLock | null = null
 
 function app(): Context { return UTSAndroid.getAppContext()! }
 function manager(): NotificationManager { return app().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
@@ -135,6 +136,22 @@ export function pushNotice(id: number, title: string, content: string): void {
 
 /** 清掉新订单通知，常驻的那条系统不会清 */
 export function clearNotices(): void { manager().cancelAll() }
+
+/** 点亮屏幕 10 秒，之后按系统的息屏时间熄灭。只点亮，不解锁；屏幕本来亮着就没有变化 */
+export function wakeScreen(): void {
+  if (screen == null) {
+    const power = app().getSystemService(Context.POWER_SERVICE) as PowerManager
+    // 系统推荐的写法只能用在页面上，后台收到通知时要点亮屏幕只有这一种
+    screen = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK.or(PowerManager.ACQUIRE_CAUSES_WAKEUP), 'cigar_pda:screen')
+    screen!.setReferenceCounted(false)
+  }
+  screen!.acquire(10000)
+}
+
+/** 屏幕现在是不是亮着 */
+export function screenOn(): boolean {
+  return (app().getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive()
+}
 
 /** 锁屏后不让 CPU 和 WiFi 睡着 */
 export function holdAwake(on: boolean): void {

@@ -6,6 +6,8 @@ declare module '@/uni_modules/cigar-alive' {
   export function noticeProblem(): string
   export function pushNotice(id: number, title: string, content: string): void
   export function clearNotices(): void
+  export function wakeScreen(): void
+  export function screenOn(): boolean
   export function holdAwake(on: boolean): void
   export function batteryFree(): boolean
   export function askBattery(): void

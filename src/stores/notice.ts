@@ -4,7 +4,7 @@ import { allow, PICK, session } from './session'
 import { settings } from './settings'
 import { ring, toast } from '@/utils/ui'
 import { say } from '@/utils/speak'
-import { backgroundRunning, clearLocal, keepAwake, pushLocal, runInBackground, whyNoNotice } from '@/utils/notify'
+import { backgroundRunning, clearLocal, keepAwake, lightUp, lit, pushLocal, runInBackground, whyNoNotice } from '@/utils/notify'
 import { on, watchLogin } from '@/utils/ws'
 
 /**
@@ -50,6 +50,7 @@ function tell(list: PickOrder[]) {
     if (settings.notice !== 'lock') return
     // 通知发不出来也要把语音读出来，原因留到设置页看
     try { pushLocal(o.id, title, list.length > 1 ? list.map(orderLabel).join('、') : `${o.left} 支：${o.goods}`) } catch (e: any) { background.fail = `通知发不出：${e.message}` }
+    if (settings.light) try { lightUp() } catch (e: any) { background.fail = `屏幕点不亮：${e.message}` }
   } else {
     ring()
     toast(title)
@@ -126,6 +127,15 @@ export function tryNotice() {
         pushLocal(1, '新订单 测试', '看到这条说明锁屏能收到提醒')
         result.push(why ? `通知发了，但是${why}` : '通知已发出')
       } catch (e: any) { result.push(`通知发不出：${e.message}`) }
+      if (settings.light) {
+        try {
+          const dark = !lit()
+          lightUp()
+          // 点亮要一点时间，过一秒再看
+          await new Promise((done) => setTimeout(done, 1000))
+          result.push(!dark ? '屏幕本来就亮着' : lit() ? '屏幕已点亮' : '屏幕没点亮')
+        } catch (e: any) { result.push(`屏幕点不亮：${e.message}`) }
+      }
     }
     if (settings.voice === 'off') result.push('语音播报关着')
     trial.text = `${at} ${result.join('；')}`

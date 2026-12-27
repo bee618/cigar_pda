@@ -4,7 +4,7 @@
  */
 
 // #ifdef APP-PLUS
-import { askBattery, batteryFree, clearNotices, holdAwake, isAlive, noticeProblem, openNoticeSettings, pushNotice, startAlive, stopAlive } from '@/uni_modules/cigar-alive'
+import { askBattery, batteryFree, clearNotices, holdAwake, isAlive, noticeProblem, openNoticeSettings, pushNotice, screenOn, startAlive, stopAlive, wakeScreen } from '@/uni_modules/cigar-alive'
 // #endif
 
 /** 发一条通知栏消息，锁屏也显示；点了回到应用 */
@@ -14,6 +14,23 @@ export function pushLocal(id: number, title: string, content: string) {
   // #endif
   // #ifdef H5
   console.info('[通知栏]', title, content)
+  // #endif
+}
+
+/** 锁屏时点亮屏幕，只点亮，不解锁 */
+export function lightUp() {
+  // #ifdef APP-PLUS
+  wakeScreen()
+  // #endif
+}
+
+/** 屏幕现在是不是亮着 */
+export function lit(): boolean {
+  // #ifdef APP-PLUS
+  return screenOn()
+  // #endif
+  // #ifndef APP-PLUS
+  return true
   // #endif
 }
 

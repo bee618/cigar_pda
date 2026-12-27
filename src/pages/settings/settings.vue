@@ -30,6 +30,7 @@
     <view class="sec">新订单</view>
     <view class="card">
       <p-kv k="新订单提醒" :v="NOTICES[settings.notice]" c="blue" arr @go="pickNotice" />
+      <p-kv v-if="settings.notice === 'lock'" k="锁屏时点亮屏幕" :v="settings.light ? '开' : '关'" c="blue" arr @go="settings.light = !settings.light" />
       <p-kv v-if="settings.notice === 'lock'" k="后台服务" :v="background.on ? '运行中' : '没启动，点这里重试'" :c="background.on ? 'green' : 'red'" arr @go="switchBackground(true)" />
       <view v-if="settings.notice === 'lock' && background.fail" class="fail">{{ background.fail }}</view>
       <p-kv v-if="settings.notice === 'lock'" k="允许后台运行" :v="bg ? '已允许' : '去允许'" :c="bg ? 'green' : 'red'" arr @go="askBackground" />

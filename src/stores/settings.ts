@@ -20,11 +20,13 @@ export interface Settings {
   vibrate: boolean
   /** 新订单提醒：lock 锁屏也提醒；on 只在打开应用时；off 不提醒 */
   notice: 'lock' | 'on' | 'off'
+  /** 锁屏时收到新订单，点亮屏幕 */
+  light: boolean
 }
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock',
+  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock', light: true,
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })
