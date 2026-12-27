@@ -9,8 +9,11 @@
         <p-kv k="字段名"><input v-model="settings.scanExtra" class="ri" @blur="listenBroadcast" /></p-kv>
         <p-kv k="把扫描头改成广播输出" c="blue" arr @go="setOut" />
       </template>
+      <p-kv k="扫码提示音" :v="settings.sound ? '开' : '关'" c="blue" arr @go="settings.sound = !settings.sound" />
+      <p-kv v-if="settings.sound" k="试听提示音" v="扫码、完成、扫错" arr @go="listenBeep" />
       <p-kv k="扫码测试" :v="last || '扫一个条码试试'" :c="last ? 'green' : ''" />
     </view>
+    <view class="hint">提示音：扫柜码、条码扫对了短响一声，拣完、核销、提交成功响三声上扬的，扫错两声低音。听到两声重叠的，在 iScan 里关掉扫描头自己的声音。</view>
     <view class="hint">iData：打开 iScan，扫描设置 → 高级设置 → 结果发送方式 选“广播”。单支和整盒是同一个条码，整盒收货时把“扫一次加”改成 1 盒。</view>
     <view class="sec">入库</view>
     <view class="card">
@@ -22,7 +25,6 @@
     <view class="hint">店内订单：开，最后一支扫完就标记上齐，不能再放回柜里；关，拣完问一下。不用扫码的商品在 iPad 上确认。</view>
     <view class="sec">提示</view>
     <view class="card">
-      <p-kv k="提示音" :v="settings.sound ? '开' : '关'" c="blue" arr @go="settings.sound = !settings.sound" />
       <p-kv k="语音播报" :v="VOICES[settings.voice]" c="blue" arr @go="pickVoice" />
       <p-kv k="试听语音" arr @go="listen" />
       <p-kv k="振动" :v="settings.vibrate ? '开' : '关'" c="blue" arr @go="settings.vibrate = !settings.vibrate" />
@@ -30,6 +32,7 @@
     <view class="sec">新订单</view>
     <view class="card">
       <p-kv k="新订单提醒" :v="NOTICES[settings.notice]" c="blue" arr @go="pickNotice" />
+      <p-kv v-if="settings.notice !== 'off'" k="新订单铃声" :v="settings.ring ? '开' : '关'" c="blue" arr @go="settings.ring = !settings.ring" />
       <p-kv v-if="settings.notice === 'lock'" k="锁屏时点亮屏幕" :v="settings.light ? '开' : '关'" c="blue" arr @go="settings.light = !settings.light" />
       <p-kv v-if="settings.notice === 'lock'" k="后台服务" :v="background.on ? '运行中' : '没启动，点这里重试'" :c="background.on ? 'green' : 'red'" arr @go="switchBackground(true)" />
       <view v-if="settings.notice === 'lock' && background.fail" class="fail">{{ background.fail }}</view>
@@ -78,7 +81,13 @@ function test() { tryNotice(); toast('5 秒后提醒，现在可以锁屏') }
 async function listen() {
   try { await tryVoice() } catch (e: any) { confirm('不能播报', e.message, '知道了', '关闭') }
 }
-useScan((code) => { last.value = code; beep(true) })
+useScan((code) => { last.value = code })
+/** 依次放：扫码、流程完成、扫错 */
+function listenBeep() {
+  beep('scan')
+  setTimeout(() => beep('done'), 900)
+  setTimeout(() => beep('no'), 2200)
+}
 function mode() { settings.scanMode = settings.scanMode === 'broadcast' ? 'keyboard' : 'broadcast'; listenBroadcast() }
 function setOut() { useBroadcastOutput(); toast('已发给扫描头，扫一个条码试试') }
 async function logout() {

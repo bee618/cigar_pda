@@ -36,7 +36,7 @@ function openNew() { err.value = ''; newOn.value = true }
 async function create() {
   if (busy.value) return
   busy.value = true
-  const r = await submitBill(() => erp.assetTakeCreate(), '资产盘点', (e) => { err.value = e.message; scan.fail(e) })
+  const r = await submitBill(() => erp.assetTakeCreate(), '资产盘点', (e) => { err.value = e.message; scan.fail(e) }, false)
   busy.value = false
   if (r) { newOn.value = false; open(r.data) }
 }

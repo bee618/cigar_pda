@@ -70,7 +70,7 @@ async function place() {
     member_id: !sell.deskId && sell.member ? sell.member.id : undefined, out_type: out.value, out_rate: out.value === 'discount' ? Number(rate.value) : undefined,
     staff_remark: normal ? '' : reason.value, remark: remark.value.trim(),
     items: picked.value.map((i) => (i.key[0] === 'c' ? { type: 'combo', combo_id: Number(i.key.slice(1)), qty: sell.cart[i.key] } : { type: 'goods', sku_id: Number(i.key.slice(1)), qty: sell.cart[i.key] })),
-  }, normal ? '' : pin.value), '订单', (e) => { err.value = e.message; beep(false) })
+  }, normal ? '' : pin.value), '订单', (e) => { err.value = e.message; beep('no') })
   busy.value = false
   if (!r) return
   placedHere(r.data.id)

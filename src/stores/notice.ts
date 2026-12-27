@@ -119,7 +119,7 @@ export function tryNotice() {
     if (shown) {
       ring()
       toast('新订单 测试')
-      result.push('应用开着，已响铃')
+      result.push(settings.ring ? '应用开着，已响铃' : '应用开着，铃声关了')
       keepAwake(false)
     } else {
       try {

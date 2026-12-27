@@ -56,13 +56,13 @@ const scan = useScan(async (code) => {
   const at = loc.value
   o.value = await pos.giftVerify(o.value.pickup_code, { location_code: at, barcode: code })
   loc.value = ''
-  return o.value.status === 1 ? '已核销' : [`还差 ${o.value.pick!.left} 支`, '请扫下一个柜']
+  return o.value.status === 1 ? ['已核销', '', true] : [`还差 ${o.value.pick!.left} 支`, '请扫下一个柜']
 }, '先扫兑换码', () => (busy.value ? '正在核销' : ''))
 
 async function verify() {
   if (busy.value) return
   busy.value = true
-  try { o.value = await pos.giftVerify(o.value!.pickup_code); scan.ok('已核销') } catch (e) { scan.fail(e) } finally { busy.value = false }
+  try { o.value = await pos.giftVerify(o.value!.pickup_code); scan.done('已核销') } catch (e) { scan.fail(e) } finally { busy.value = false }
 }
 function reset() { o.value = null; loc.value = ''; scan.wait('先扫兑换码') }
 </script>

@@ -130,10 +130,11 @@ function fill(t: Take) {
   take.value = t
 }
 const body = (l: Line, lineId = l.id) => ({ ...(lineId ? { id: lineId } : { location_id: l.bin, sku_id: l.sku }), packs: '', loose: l.qty })
+/** tell = 只存不提交 */
 async function save(tell = false): Promise<boolean> {
   const list = st.value.lines.filter((l) => st.value.changed.includes(key(l)))
   if (!list.length) return true
-  const r = await submitBill(() => erp.takeCount(id.value, list.map((l) => body(l))), '库存盘点', (e) => { err.value = e.message; scan.fail(e) })
+  const r = await submitBill(() => erp.takeCount(id.value, list.map((l) => body(l))), '库存盘点', (e) => { err.value = e.message; scan.fail(e) }, false)
   if (!r) return false
   st.value.changed = []
   fill(await erp.take(id.value))

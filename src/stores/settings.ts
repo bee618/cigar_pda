@@ -14,19 +14,22 @@ export interface Settings {
   autoServe: boolean
   /** 入库时指导放到哪个货位 */
   guide: boolean
+  /** 扫码提示音：扫对、流程结束、扫错三种 */
   sound: boolean
   /** 语音播报扫码结果：all 都读；error 只读错误；off 不读 */
   voice: 'all' | 'error' | 'off'
   vibrate: boolean
   /** 新订单提醒：lock 锁屏也提醒；on 只在打开应用时；off 不提醒 */
   notice: 'lock' | 'on' | 'off'
+  /** 应用开着时，新订单响铃 */
+  ring: boolean
   /** 锁屏时收到新订单，点亮屏幕 */
   light: boolean
 }
 
 const DEFAULTS: Settings = {
   scanMode: 'broadcast', scanAction: 'android.intent.action.SCANRESULT', scanExtra: 'value',
-  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock', light: true,
+  step: 'pcs', fill: false, autoServe: false, guide: true, sound: true, voice: 'all', vibrate: true, notice: 'lock', ring: true, light: true,
 }
 
 export const settings = reactive<Settings>({ ...DEFAULTS, ...(uni.getStorageSync('pda.settings') || {}) })

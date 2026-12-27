@@ -77,7 +77,7 @@ async function mark() {
   if (!i || busy.value) return
   busy.value = true
   const found = i.result !== 1
-  const r = await submitBill(() => erp.assetCount(id.value, { item_id: i.id, found: found ? 1 : 0, place: found ? place.value.trim() : '', remark: found ? '手工盘到' : '' }), '资产盘点', (e) => scan.fail(e))
+  const r = await submitBill(() => erp.assetCount(id.value, { item_id: i.id, found: found ? 1 : 0, place: found ? place.value.trim() : '', remark: found ? '手工盘到' : '' }), '资产盘点', (e) => scan.fail(e), false)
   busy.value = false
   if (!r) return
   edit.value = null

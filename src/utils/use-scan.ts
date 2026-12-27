@@ -6,12 +6,16 @@ import { speak } from './speak'
 import { beep } from './ui'
 
 export interface Tip { kind: 'wait' | 'ok' | 'no' | 'off'; text: string; sub: string }
-/** 扫对了返回要显示的文字；扫错了直接抛 Error */
-export type ScanHandler = (code: string) => string | [string, string] | void | Promise<string | [string, string] | void>
+/** 要显示的文字、说明；第三个 true = 整个流程做完了，放成功音 */
+export type ScanResult = string | [string, string?, boolean?]
+/** 扫对了返回结果，没有要显示的不返回；扫错了直接抛 Error */
+export type ScanHandler = (code: string) => ScanResult | void | Promise<ScanResult | void>
 
 export interface Scan {
   tip: Tip
   ok(text: string, sub?: string): void
+  done(text: string, sub?: string): void
+  show(r: ScanResult): void
   no(text: string, sub?: string): void
   wait(text: string, sub?: string): void
   fail(e: any): void
@@ -27,13 +31,18 @@ export function useScan(handler: ScanHandler, first = '', blocked?: () => string
   const put = (kind: Tip['kind'], text: string, sub = '') => Object.assign(tip, { kind, text, sub })
   const scan: Scan = {
     tip,
-    ok(text, sub) { put('ok', text, sub); beep(true); speak(text, true) },
-    no(text, sub) { put('no', text, sub); beep(false); speak(text, false) },
+    ok(text, sub) { put('ok', text, sub); beep('scan'); speak(text, true) },
+    done(text, sub) { put('ok', text, sub); beep('done'); speak(text, true) },
+    show(r) {
+      const [text, sub, done] = typeof r === 'string' ? [r] : r
+      done ? scan.done(text, sub) : scan.ok(text, sub)
+    },
+    no(text, sub) { put('no', text, sub); beep('no'); speak(text, false) },
     wait(text, sub) { put('wait', text, sub) },
     fail(e) {
       const text = e?.message || '没有成功，请重试'
       put(e instanceof HttpError && e.net ? 'off' : 'no', text)
-      beep(false)
+      beep('no')
       speak(text, false)
     },
     input: (code) => emitScan(code),
@@ -43,15 +52,15 @@ export function useScan(handler: ScanHandler, first = '', blocked?: () => string
     queue = queue.then(async () => {
       const stop = blocked && blocked()
       if (stop) {
-        beep(false)
+        beep('no')
         speak(stop, false)
         uni.showToast({ title: stop, icon: 'none' })
         return
       }
       try {
         const r = await handler(code)
-        if (Array.isArray(r)) scan.ok(r[0], r[1])
-        else if (r) scan.ok(r)
+        if (r) scan.show(r)
+        else beep('scan')
       } catch (e) { scan.fail(e) }
     })
   }

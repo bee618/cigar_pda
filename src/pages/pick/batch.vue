@@ -41,7 +41,7 @@ import { orderLabel } from '@/stores/notice'
 import { speak } from '@/utils/speak'
 import { settings } from '@/stores/settings'
 import { nextText, wantServe } from '@/utils/serve'
-import { useScan } from '@/utils/use-scan'
+import { useScan, type ScanResult } from '@/utils/use-scan'
 import { back as goBack, confirm, go } from '@/utils/ui'
 
 interface Part { id: number; n: number; name: string; qty: number; max: number }
@@ -93,7 +93,7 @@ const scan = useScan(async (code) => {
 }, '先扫柜码', () => (on.value ? '先关掉弹窗再扫' : !orders.value.length ? '订单还没加载完' : ''))
 
 /** 一张一张出库，中间有一张不行就停下，已经出库的不受影响 */
-async function send(): Promise<[string, string]> {
+async function send(): Promise<ScanResult> {
   const done: string[] = []
   const data = { location_code: loc.value!.code, barcode: hit.value!.barcode }
   for (const p of parts.value.filter((x) => x.qty > 0)) {
@@ -108,7 +108,8 @@ async function send(): Promise<[string, string]> {
     }
   }
   if (!left.value && toServe.value.length) askServe()
-  return [`${hit.value!.goods_name} ${hit.value!.sku_name} 放 ${done.join('、')}`, left.value ? `还差 ${left.value} 支` : '全部拣完']
+  // 自动上齐的，标记上齐以后才算做完
+  return [`${hit.value!.goods_name} ${hit.value!.sku_name} 放 ${done.join('、')}`, left.value ? `还差 ${left.value} 支` : '全部拣完', !left.value && !(toServe.value.length && settings.autoServe)]
 }
 /** 拣完、还没标记上齐的店内订单 */
 const toServe = computed(() => orders.value.filter((o) => o.ask_serve))
@@ -116,13 +117,13 @@ async function askServe() { if (await wantServe(toServe.value)) serve() }
 async function serve() {
   try {
     for (const { id } of toServe.value) orders.value[orders.value.findIndex((o) => o.id === id)] = await erp.pickServe(id)
-    scan.ok('已标记上齐')
+    scan.done('已标记上齐')
   } catch (e: any) { if (await confirm('没有全部标记上齐', `${e.message}。不重试的话，可以在 iPad 上确认。`, '重试', '关闭')) serve() }
 }
 async function submit() {
   if (busy.value || !total.value) return
   busy.value = true
-  try { scan.ok(...(await send())) } catch (e) { scan.fail(e) }
+  try { scan.show(await send()) } catch (e) { scan.fail(e) }
   busy.value = false
   on.value = false
 }

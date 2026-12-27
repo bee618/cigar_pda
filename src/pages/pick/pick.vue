@@ -34,7 +34,7 @@ import { erp, type PickItem, type PickOrder, type PickPlace } from '@/api/erp'
 import { binByCode, free, loadBins, stockOf } from '@/stores/bins'
 import { settings } from '@/stores/settings'
 import { nextText, wantServe } from '@/utils/serve'
-import { useScan } from '@/utils/use-scan'
+import { useScan, type ScanResult } from '@/utils/use-scan'
 import { back as goBack, confirm } from '@/utils/ui'
 
 const o = ref<PickOrder | null>(null)
@@ -74,23 +74,24 @@ const scan = useScan(async (code) => {
   return send(i, 1)
 }, '先扫柜码', () => (hit.value || shortOn.value ? '先关掉弹窗再扫' : !o.value ? '订单还没加载完' : ''))
 
-async function send(i: PickItem, qty: number): Promise<string> {
+async function send(i: PickItem, qty: number): Promise<ScanResult> {
   const data = { location_code: loc.value!.code, barcode: i.barcode, qty }
   o.value = back.value ? await erp.pickBack(o.value!.id, data) : await erp.pickOut(o.value!.id, data)
   if (!back.value && o.value.ask_serve) askServe()
-  return `${i.goods_name} ${back.value ? '放回' : '出库'} ${qty} 支`
+  // 自动上齐的，标记上齐以后才算做完
+  return [`${i.goods_name} ${back.value ? '放回' : '出库'} ${qty} 支`, '', !back.value && !o.value.left && !(o.value.ask_serve && settings.autoServe)]
 }
 async function askServe() { if (await wantServe([o.value!])) serve() }
 async function serve() {
   try {
     o.value = await erp.pickServe(o.value!.id)
-    scan.ok(o.value.fulfil_status === 2 ? '已上齐' : '拣的已上齐', o.value.fulfil_status === 2 ? '' : '其他商品在 iPad 上确认')
+    scan.done(o.value.fulfil_status === 2 ? '已上齐' : '拣的已上齐', o.value.fulfil_status === 2 ? '' : '其他商品在 iPad 上确认')
   } catch (e: any) { if (await confirm('没有标记上齐', `${e.message}。不重试的话，可以在 iPad 上确认。`, '重试', '关闭')) serve() }
 }
 async function submit(qty: number) {
   const i = hit.value!
   hit.value = null
-  try { scan.ok(await send(i, qty)) } catch (e) { scan.fail(e); o.value = await erp.pick(o.value!.id) }
+  try { scan.show(await send(i, qty)) } catch (e) { scan.fail(e); o.value = await erp.pick(o.value!.id) }
 }
 function turn(v: boolean) { back.value = v; loc.value = null; scan.wait(v ? '先扫要放回的柜' : '先扫柜码') }
 async function short(i: PickItem, p: PickPlace) {
