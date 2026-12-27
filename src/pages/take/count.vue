@@ -38,7 +38,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Bin, type Sku, type Take } from '@/api/erp'
-import { binByCode, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, loadBins, stockOf } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { settings } from '@/stores/settings'
 import { useScan } from '@/utils/use-scan'
@@ -77,7 +77,7 @@ function set(l: Line, q: number) {
 }
 
 const scan = useScan(async (code) => {
-  const b = binByCode(bins.value, code)
+  const b = stockBin(bins.value, code)
   if (b) return id.value ? ((cur.value = b), [`当前柜 ${b.code}`, '扫商品条码，或点数量填']) : openBin(b)
   if (!cur.value) throw new Error('先扫柜码')
   const c = code.toLowerCase()

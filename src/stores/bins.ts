@@ -12,9 +12,16 @@ export async function loadBins(force = false): Promise<Bin[]> {
   return list
 }
 
-export const binName = { care: '养护区', sale: '销售区', other: '其他' } as const
+export const binName = { care: '养护区', sale: '销售区', rent: '客人租赁柜', other: '其他' } as const
 
 export const binByCode = (list: Bin[], code: string) => list.find((b) => b.code.toLowerCase() === code.toLowerCase())
+
+/** 要放货、拿货、盘点的柜：客人租的柜子不行 */
+export function stockBin(list: Bin[], code: string) {
+  const b = binByCode(list, code)
+  if (b?.effective_type === 'rent') throw new Error(`${b.code} 是客人的柜子，不放店里的货`)
+  return b
+}
 
 /** 能看货位库存时取批次，没有权限返回空（只影响提示，不影响提交） */
 export const stockOf = async (params: Record<string, any> = {}): Promise<Batch[]> => (can('erp.stock.location') ? erp.batches(params) : [])

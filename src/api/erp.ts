@@ -6,7 +6,7 @@ export interface Sku {
   sku_id: number; goods_name: string; code: string; spec: string; barcode: string; unit: string; pack_qty: number; pack_unit: string; image: string
   care_days: number; batch_manage: number; expiry_manage: number; ref_cost: number; last_cost: number; cost: number; status: number
 }
-export interface Bin { id: number; code: string; path: string; kind: 'zone' | 'bin'; effective_type: 'care' | 'sale' | 'other'; is_default_care: number; is_default_sale: number; status: number; qty: number }
+export interface Bin { id: number; code: string; path: string; kind: 'zone' | 'bin'; effective_type: 'care' | 'sale' | 'rent' | 'other'; is_default_care: number; is_default_sale: number; status: number; qty: number }
 /** 货位上的一个批次 */
 export interface Batch {
   id: number; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string; care_days: number

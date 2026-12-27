@@ -23,7 +23,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Batch, type Bin } from '@/api/erp'
-import { binByCode, binName, free, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, binName, free, loadBins, stockOf } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { can } from '@/stores/session'
 import { settings } from '@/stores/settings'
@@ -68,7 +68,7 @@ const todo = computed(() => {
 const early = (r: Row) => r.batch.care_left > 0 && !!bin(r.to) && bin(r.to)!.effective_type !== 'care'
 
 const scan = useScan(async (code) => {
-  const b = binByCode(bins.value, code)
+  const b = stockBin(bins.value, code)
   if (b) {
     const open = st.value.rows.some((r) => !r.to)
     if (ripe.value || open) {
