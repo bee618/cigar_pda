@@ -7,7 +7,7 @@
     <view class="pad"><view v-if="out !== 'normal'" class="card row ot"><view class="f1"><text class="b">{{ outName }}{{ out === 'discount' ? ` ${rate}%` : '' }}</text><view class="m">{{ reason }}</view></view><view class="link" role="button" @tap="out = 'normal'">改回正常</view></view>
       <p-seg v-else-if="sell.deskId" v-model="pack" :items="[{ k: 0, n: '正常' }, { k: 1, n: '打包' }]" /><view v-else class="m">正常</view></view>
     <view class="card" style="margin-top: 16rpx">
-      <p-kv k="招待、破损、折扣等" v="要操作密码" arr @go="openOut" />
+      <p-kv k="招待、破损、折扣等" v="要确认本人" arr @go="openOut" />
       <p-kv k="备注"><input v-model="remark" class="ri" maxlength="200" placeholder="选填" /></p-kv>
       <p-kv k="合计" :v="yuan(total)" c="ink" />
     </view>
@@ -21,18 +21,18 @@
           <input v-if="f.out === 'discount'" v-model="f.rate" class="inp" type="number" maxlength="2" placeholder="折扣，80 表示 8 折" />
           <view v-if="reasons.length" class="wrap"><view v-for="r in reasons" :key="r" :class="['opt', { on: f.reason === r }]" role="button" @tap="f.reason = r">{{ r }}</view></view>
           <input v-model="f.reason" class="inp" maxlength="100" placeholder="原因（必填），点上面的或自己写" />
-          <input v-model="f.pin" class="inp" password type="number" maxlength="8" placeholder="我的操作密码" />
           <text class="m">{{ OUT_TYPES.find((o) => o.k === f.out)?.tip }}</text>
         </view>
-        <template #foot><view class="btn" role="button" @tap="saveOut">确定</view></template>
+        <template #foot><view class="btn" role="button" @tap="checkOut">确定</view></template>
       </p-sheet>
+      <p-pin v-model:show="pinOn" note="招待、破损、折扣等要确认是你本人" @ok="saveOut" />
     </template>
   </p-page>
 </template>
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { OUT_TYPES, pos, type OutType } from '@/api/pos'
+import { OUT_TYPES, pos, type OutType, type Proof } from '@/api/pos'
 import { clearSold, count, memberText, picked, sell, total } from '@/stores/sell'
 import { placedHere } from '@/stores/notice'
 import { submitBill } from '@/utils/submit'
@@ -40,24 +40,28 @@ import { beep, home, toast, yuan } from '@/utils/ui'
 
 const pack = ref(0)
 const out = ref<OutType>('normal')
-const reason = ref(''), rate = ref(''), pin = ref(''), remark = ref(''), err = ref('')
-const busy = ref(false), outOn = ref(false)
+const reason = ref(''), rate = ref(''), remark = ref(''), err = ref('')
+const busy = ref(false), outOn = ref(false), pinOn = ref(false)
+let proof: Proof | null = null
 const reasons = ref<string[]>([])
-const f = reactive({ out: 'hospitality' as OutType, reason: '', rate: '', pin: '' })
+const f = reactive({ out: 'hospitality' as OutType, reason: '', rate: '' })
 const outName = computed(() => OUT_TYPES.find((o) => o.k === out.value)?.n || '')
 onLoad(() => { if (!count.value) home() })
 
 async function openOut() {
-  Object.assign(f, { out: out.value === 'normal' ? 'hospitality' : out.value, reason: reason.value, rate: rate.value, pin: '' })
+  Object.assign(f, { out: out.value === 'normal' ? 'hospitality' : out.value, reason: reason.value, rate: rate.value })
   outOn.value = true
   reasons.value = (await pos.outReasons()).out_reasons
 }
-async function saveOut() {
+function checkOut() {
   if (f.out === 'discount' && !(Number(f.rate) >= 1 && Number(f.rate) <= 99)) return toast('请填折扣，1 到 99')
   if (!f.reason.trim()) return toast('请填原因')
-  if (!/^\d{4,8}$/.test(f.pin)) return toast('请填 4 到 8 位数字的操作密码')
-  await pos.checkPin(f.pin)
-  out.value = f.out; reason.value = f.reason.trim(); rate.value = f.rate; pin.value = f.pin
+  pinOn.value = true
+}
+function saveOut(p: Proof) {
+  proof = p
+  out.value = f.out; reason.value = f.reason.trim(); rate.value = f.rate
+  pinOn.value = false
   outOn.value = false
 }
 async function place() {
@@ -70,7 +74,7 @@ async function place() {
     member_id: !sell.deskId && sell.member ? sell.member.id : undefined, out_type: out.value, out_rate: out.value === 'discount' ? Number(rate.value) : undefined,
     staff_remark: normal ? '' : reason.value, remark: remark.value.trim(),
     items: picked.value.map((i) => (i.key[0] === 'c' ? { type: 'combo', combo_id: Number(i.key.slice(1)), qty: sell.cart[i.key] } : { type: 'goods', sku_id: Number(i.key.slice(1)), qty: sell.cart[i.key] })),
-  }, normal ? '' : pin.value), '订单', (e) => { err.value = e.message; beep('no') })
+  }, normal ? null : proof), '订单', (e) => { err.value = e.message; beep('no') })
   busy.value = false
   if (!r) return
   placedHere(r.data.id)

@@ -23,12 +23,14 @@
         <view class="cm" role="button" :aria-label="text ? '确定' : '用相机扫'" @tap="text ? send() : camera()"><p-icon :n="text ? 'ok' : 'cam'" /></view></view>
     </view>
     <slot name="over" />
+    <p-lock v-if="lock.on && session.token" />
     <p-keys />
   </view>
 </template>
 <script setup lang="ts">
 import { ref } from 'vue'
 import { session } from '@/stores/session'
+import { lock } from '@/stores/lock'
 import { back as goBack } from '@/utils/ui'
 import { camera } from '@/utils/scanner'
 import type { Scan } from '@/utils/use-scan'

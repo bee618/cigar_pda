@@ -1,6 +1,6 @@
 <template>
   <view class="lg">
-    <view><view class="t">雪茄馆 PDA</view><view class="m">用后台账号登录，能用哪些功能由角色权限决定</view></view>
+    <view><view class="t">雪茄馆 PDA</view><view class="m">用后台账号登录，能用哪些功能由角色权限决定。登录后一直有效，平时画手势就行</view></view>
     <view class="col"><text class="m">账号</text><input v-model="name" class="inp" placeholder="后台账号" /></view>
     <view class="col"><text class="m">密码</text><input v-model="pwd" class="inp" password placeholder="登录密码" @confirm="login" /></view>
     <fx-captcha v-if="ready" ref="cap" v-model="captcha" :username="name.trim()" @required="(v: boolean) => (need = v)" />
@@ -15,7 +15,8 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import manifest from '@/manifest.json'
-import { auth } from '@/api/pos'
+import { auth, pos } from '@/api/pos'
+import { keepPassword, lock, saveGesture, unlock } from '@/stores/lock'
 import { erp } from '@/api/erp'
 import { saveBase, saveCodes, saveOutlet, saveToken, saveUser, session } from '@/stores/session'
 import { home, toast } from '@/utils/ui'
@@ -55,11 +56,15 @@ async function login() {
     const r = await auth.login(name.value.trim(), pwd.value, captcha.value)
     saveToken(r.token)
     saveUser(r.user)
-    const [codes, list] = await Promise.all([auth.codes(), erp.warehouses()])
+    unlock()
+    const [codes, list, has] = await Promise.all([auth.codes(), erp.warehouses(), pos.hasGesture()])
     saveCodes(codes)
     const now = list.find((o) => o.id === session.outletId) || list[0]
     saveOutlet(now?.id || 0, now?.name || '')
-    home()
+    saveGesture(has && !lock.forgot)
+    if (lock.has) return home()
+    keepPassword(pwd.value)
+    uni.reLaunch({ url: '/pages/login/gesture' })
   } catch {
     // 验证码只能用一次，失败后换一张；错误文字接口已经弹出
     captcha.value = null

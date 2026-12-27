@@ -22,7 +22,7 @@
     <template #foot><view class="foot"><view class="f1"><view class="big">{{ yuan(total) }}</view><view class="m">共 {{ count }} 件</view></view><view :class="['btn', { dis: !count }]" style="flex: none; width: 312rpx" role="button" @tap="count && go('/pages/sell/confirm')">去下单</view></view></template>
     <template #over>
       <p-qty :show="!!editing" :title="`${editing?.name || ''} ${editing?.spec || ''}`" :qty="editing ? sell.cart[editing.key] || 0 : 0" :unit="editing?.unit" :max="editing?.stock ?? undefined" :min="1" del="删掉" @update:show="editing = null" @ok="save" @del="save(0)" />
-      <p-pin v-model:show="pinOn" note="已经选了会员，更换要输入操作密码。" @ok="pinOn = false; memberOn = true" />
+      <p-pin v-model:show="pinOn" note="已经选了会员，更换要确认是你本人。" @ok="pinOn = false; memberOn = true" />
       <p-member v-model:show="memberOn" @pick="setMember" />
     </template>
   </p-page>

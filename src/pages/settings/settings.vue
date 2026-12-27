@@ -43,22 +43,41 @@
     </view>
     <view class="hint">有新的要拣货的订单就响铃、读出来。选“锁屏也提醒”时通知栏会一直有一条“正在接收新订单”，不要关掉它，会多用一些电；在系统里把应用划掉后收不到。</view>
     <view class="sec">账号</view>
-    <view class="card"><p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /><p-kv k="版本" :v="version" /></view>
+    <view class="card">
+      <p-kv k="手势" :v="lock.has ? '修改' : '去设置'" c="blue" arr @go="go('/pages/login/gesture')" />
+      <template v-if="can('cigar-store.pos.index')">
+        <p-kv k="确认方式" :v="settings.confirmBy === 'gesture' ? '手势' : '数字密码'" c="blue" arr @go="pickConfirm" />
+        <p-kv k="数字密码" :v="hasPin ? '修改' : '去设置'" c="blue" arr @go="openPin" />
+      </template>
+      <p-kv k="离开多久要画手势" :v="`${settings.lockAfter} 分钟`" c="blue" arr @go="pickLock" />
+      <p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /><p-kv k="版本" :v="version" /></view>
+    <view v-if="can('cigar-store.pos.index')" class="hint">确认方式：换会员、退货、招待出库这些要确认本人的时候，先出来手势还是数字密码。数字密码就是 iPad 上的操作密码，是同一个。解锁 PDA 一直用手势。</view>
+    <template #over>
+      <p-sheet v-model:show="pinOn" :title="hasPin ? '修改数字密码' : '设置数字密码'">
+        <view class="col">
+          <input v-model="f.login" class="inp" password placeholder="登录密码" />
+          <input v-model="f.pin" class="inp" password type="number" maxlength="8" placeholder="新的数字密码（4 到 8 位）" />
+          <input v-model="f.again" class="inp" password type="number" maxlength="8" placeholder="再输一次" />
+        </view>
+        <template #foot><view :class="['btn', { dis: saving }]" role="button" @tap="savePin">确定</view></template>
+      </p-sheet>
+    </template>
   </p-page>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import manifest from '@/manifest.json'
-import { auth } from '@/api/pos'
-import { clearLogin, session } from '@/stores/session'
+import { auth, pos } from '@/api/pos'
+import { can, clearLogin, session } from '@/stores/session'
 import { settings } from '@/stores/settings'
+import { lock } from '@/stores/lock'
 import { background, readBackground, switchBackground, trial, tryNotice } from '@/stores/notice'
 import { askBackground, backgroundAllowed, openNotice, whyNoNotice } from '@/utils/notify'
 import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
 import { useScan } from '@/utils/use-scan'
 import { tryVoice } from '@/utils/speak'
-import { beep, choose, confirm, toast } from '@/utils/ui'
+import { beep, choose, confirm, go, toast } from '@/utils/ui'
 
 const version = manifest.versionName
 const last = ref('')
@@ -68,10 +87,43 @@ async function pickVoice() {
   const n = await choose(keys.map((k) => VOICES[k]))
   if (n >= 0) settings.voice = keys[n]
 }
+const hasPin = ref(false)
+const pinOn = ref(false)
+const saving = ref(false)
+const f = reactive({ login: '', pin: '', again: '' })
+/** 选了数字密码但还没设过的，设好才切过去 */
+let useAfter = false
+async function pickConfirm() {
+  const n = await choose(['手势', '数字密码'])
+  if (n === 0) settings.confirmBy = 'gesture'
+  if (n !== 1) return
+  if (hasPin.value) settings.confirmBy = 'pin'
+  else { openPin(); useAfter = true }
+}
+function openPin() { useAfter = false; Object.assign(f, { login: '', pin: '', again: '' }); pinOn.value = true }
+async function savePin() {
+  if (saving.value) return
+  if (!f.login) return toast('请输入登录密码')
+  if (!/^\d{4,8}$/.test(f.pin)) return toast('数字密码是 4 到 8 位数字')
+  if (f.pin !== f.again) return toast('两次输的数字密码不一样')
+  saving.value = true
+  try {
+    await pos.setPin(f.login, f.pin)
+    hasPin.value = true
+    pinOn.value = false
+    if (useAfter) settings.confirmBy = 'pin'
+    toast('数字密码已设置')
+  } catch { /* 错误文字接口已经弹出 */ } finally { saving.value = false }
+}
+const LOCKS = [1, 5, 15, 30]
+async function pickLock() {
+  const n = await choose(LOCKS.map((m) => `${m} 分钟`))
+  if (n >= 0) settings.lockAfter = LOCKS[n]
+}
 const NOTICES = { lock: '锁屏也提醒', on: '只在打开时', off: '关' }
 const bg = ref(true)
 const why = ref('')
-onShow(() => { bg.value = backgroundAllowed(); why.value = whyNoNotice(); readBackground() })
+onShow(() => { bg.value = backgroundAllowed(); why.value = whyNoNotice(); readBackground(); if (can('cigar-store.pos.index')) pos.hasPin().then((v) => { hasPin.value = v }).catch(() => {}) })
 async function pickNotice() {
   const keys = Object.keys(NOTICES) as Array<keyof typeof NOTICES>
   const n = await choose(keys.map((k) => NOTICES[k]))

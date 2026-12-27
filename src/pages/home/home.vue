@@ -33,6 +33,7 @@ import { dropDraft, myDrafts, type Draft } from '@/stores/drafts'
 import { allow, BUY, OTHER_IN, PICK, saveOutlet, session } from '@/stores/session'
 import { notice } from '@/stores/notice'
 import { settings } from '@/stores/settings'
+import { lock } from '@/stores/lock'
 import { askBackground, backgroundAllowed } from '@/utils/notify'
 import { confirm, go } from '@/utils/ui'
 
@@ -80,12 +81,13 @@ let here = false
 let asked = false
 /** 没允许后台运行的，锁屏一会儿就断网，收不到新订单。每次打开应用问一次 */
 async function askOnce() {
-  if (asked || !session.token || !allow(PICK) || settings.notice !== 'lock' || backgroundAllowed()) return
+  if (asked || lock.on || !session.token || !allow(PICK) || settings.notice !== 'lock' || backgroundAllowed()) return
   asked = true
   if (await confirm('允许后台运行？', '不允许的话，锁屏或切到别的应用后收不到新订单。不需要提醒的，到系统设置里关掉“新订单提醒”。', '去允许')) askBackground()
 }
 onShow(() => { here = true; refresh(); askOnce() })
 onHide(() => { here = false })
+watch(() => lock.on, (on) => { if (!on && here) askOnce() })
 watch(() => notice.tick, () => { if (here) refresh() })
 </script>
 <style lang="scss" scoped>
