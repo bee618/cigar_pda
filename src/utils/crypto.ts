@@ -19,6 +19,19 @@ export const PURPOSE_POS_CONFIRM = 'cigar-store.pos.confirm'
 export const PURPOSE_PIN_LOGIN = 'cigar-store.pos.pin.login'
 export const PURPOSE_PIN_NEW = 'cigar-store.pos.pin.new'
 
+/** RSA-OAEP 要的 20 字节随机数。App 里没有浏览器的 crypto，用系统的 UUID（安全随机数生成）凑 */
+function randomSeed(): string | undefined {
+  // #ifdef APP-PLUS
+  const uuid = () => (plus.os.name === 'iOS'
+    ? plus.ios.invoke(plus.ios.invoke('NSUUID', 'UUID'), 'UUIDString')
+    : plus.android.invoke(plus.android.invoke('java.util.UUID', 'randomUUID'), 'toString'))
+  return forge.md.sha1.create().update(`${uuid()}${uuid()}`).digest().getBytes()
+  // #endif
+  // #ifndef APP-PLUS
+  return undefined
+  // #endif
+}
+
 /**
  * 与后台登录一致的密码传输加密：向服务端取公钥和一次性 nonce，RSA-OAEP(SHA-1) 加密 JSON 载荷。
  * 每次加密消耗一个 nonce，所以每个密码字段现取现用。
@@ -30,6 +43,7 @@ export async function encryptPassword(value: string, purpose: string): Promise<C
   const publicKey = forge.pki.publicKeyFromPem(params.public_key)
   const plain = JSON.stringify({ v: 1, purpose, nonce, ts: Math.floor(Date.now() / 1000), value })
   const ciphertext = publicKey.encrypt(forge.util.encodeUtf8(plain), 'RSA-OAEP', {
+    seed: randomSeed(),
     md: forge.md.sha1.create(),
     mgf1: { md: forge.md.sha1.create() }
   })

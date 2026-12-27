@@ -38,7 +38,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Bin, type Sku, type Take } from '@/api/erp'
-import { binByCode, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, loadBins, stockOf } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { settings } from '@/stores/settings'
 import { useScan } from '@/utils/use-scan'
@@ -77,7 +77,7 @@ function set(l: Line, q: number) {
 }
 
 const scan = useScan(async (code) => {
-  const b = binByCode(bins.value, code)
+  const b = stockBin(bins.value, code)
   if (b) return id.value ? ((cur.value = b), [`当前柜 ${b.code}`, '扫商品条码，或点数量填']) : openBin(b)
   if (!cur.value) throw new Error('先扫柜码')
   const c = code.toLowerCase()
@@ -130,10 +130,11 @@ function fill(t: Take) {
   take.value = t
 }
 const body = (l: Line, lineId = l.id) => ({ ...(lineId ? { id: lineId } : { location_id: l.bin, sku_id: l.sku }), packs: '', loose: l.qty })
+/** tell = 只存不提交 */
 async function save(tell = false): Promise<boolean> {
   const list = st.value.lines.filter((l) => st.value.changed.includes(key(l)))
   if (!list.length) return true
-  const r = await submitBill(() => erp.takeCount(id.value, list.map((l) => body(l))), '库存盘点', (e) => { err.value = e.message; scan.fail(e) })
+  const r = await submitBill(() => erp.takeCount(id.value, list.map((l) => body(l))), '库存盘点', (e) => { err.value = e.message; scan.fail(e) }, false)
   if (!r) return false
   st.value.changed = []
   fill(await erp.take(id.value))

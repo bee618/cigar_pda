@@ -1,16 +1,18 @@
 import { HttpError } from './http'
+import { speak } from './speak'
 import { beep, confirm } from './ui'
 
 /**
  * 提交单据。断网或超时时不知道后端有没有收到：提示先去查，不自动重交，免得重复入账。
- * 成功返回结果，失败返回 null。
+ * 成功返回结果，失败返回 null。last = false：后面还有步骤，不放流程完成的声音。
  */
-export async function submitBill<T>(run: () => Promise<T>, where: string, fail: (e: any) => void): Promise<{ data: T } | null> {
+export async function submitBill<T>(run: () => Promise<T>, where: string, fail: (e: any) => void, last = true): Promise<{ data: T } | null> {
   uni.showLoading({ title: '提交中', mask: true })
   try {
     const data = await run()
     uni.hideLoading()
-    beep(true)
+    beep(last ? 'done' : 'scan')
+    speak('提交成功', true)
     return { data }
   } catch (e) {
     uni.hideLoading()

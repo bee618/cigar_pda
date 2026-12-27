@@ -55,7 +55,7 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Batch, type Bin } from '@/api/erp'
 import { fromSku, purchaseItem, sources, TITLES, WHERE, type Kind, type Line, type Row, type Source } from './kinds'
-import { binByCode, binName, guideBin, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, binName, guideBin, loadBins, stockOf } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { allow, BUY, can, OTHER_IN } from '@/stores/session'
 import { settings } from '@/stores/settings'
@@ -112,7 +112,7 @@ const newRow = (l: Line, binId: number, copy?: Row): Row => {
 }
 
 const scan = useScan(async (code) => {
-  const b = binByCode(bins.value, code)
+  const b = stockBin(bins.value, code)
   if (b) {
     cur.value = b
     return [`货位 ${b.code}`, `${binName[b.effective_type]}，扫商品条码`]
