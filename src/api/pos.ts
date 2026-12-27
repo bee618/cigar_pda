@@ -29,6 +29,11 @@ export interface Aftersale {
   id: number; apply_no: string; order_id: number; order_no: string; type: string; type_text: string; is_cancel: number; status: number; status_text: string; amount: number; reason: string
   source: 'member' | 'staff'; creator_name: string; created_at: string; lines: Array<{ line_id: number; goods_name: string; sku_name: string; qty: number }> | null; refund: { status: number; status_text: string } | null
 }
+/** 积分兑换单；pick 有值 = 用 ERP 库存，要扫柜码 + 商品条码 */
+export interface GiftOrder {
+  id: number; name: string; qty: number; points: number; pickup_code: string; status: number; status_text: string; outlet_id: number; outlet_name: string; created_at: string; member: Member | null
+  pick: null | { goods_name: string; sku_name: string; barcode: string; qty: number; left: number; picked: number; places: Array<{ location_code: string; location_name: string; qty: number }> }
+}
 export interface RefundInfo { refundable: number; original: boolean }
 interface ReturnLine { line_id: number; qty?: number; check_qty: number; broken_qty: number }
 export type OutType = 'normal' | 'discount' | 'breakage' | 'hospitality' | 'trial' | 'internal'
@@ -68,6 +73,8 @@ export const pos = {
   /** 本店待处理的售后单 */
   aftersales: () => http.get<{ items: Aftersale[] }>('cigar-store/pos/aftersales', { outlet_id: session.outletId, status: 0, pageSize: 100 }),
   aftersale: (id: number) => http.get<Aftersale>(`cigar-store/pos/aftersale/${id}`),
+  gift: (code: string) => http.get<GiftOrder>('cigar-store/pos/points-order', { code }, quiet),
+  giftVerify: (code: string, scan: { location_code?: string; barcode?: string } = {}) => http.post<GiftOrder>('cigar-store/pos/points-verify', { code, outlet_id: session.outletId, ...scan }, quiet),
   refundInfo: (orderId: number) => http.get<RefundInfo>(`cigar-store/pos/refund-info/${orderId}`),
   aftersaleCreate: async (orderId: number, data: { type: 'return'; received: 1; reason: string; amount?: number; method?: string; lines: ReturnLine[] }, pin: string) =>
     http.post<Aftersale>(`cigar-store/pos/aftersale-create/${orderId}`, { ...data, confirm_password: await encryptPassword(pin, PURPOSE_POS_CONFIRM) }, quiet),
