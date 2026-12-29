@@ -14,7 +14,7 @@
     </view>
     <template #over>
       <p-qty :show="!!row" :title="row?.batch.goods_name" :note="row ? `批次 ${row.batch.batch_no}` : ''" :qty="row?.qty || 0" :pack="row?.batch.pack_qty" :pack-unit="row?.batch.pack_unit || '盒'" :unit="row?.batch.unit" :max="row ? free(row.batch) - used(row.batch.id) + row.qty : 0" :min="1" del="不移了" @update:show="row = null" @ok="(q: number) => { row!.qty = q; row = null }" @del="drop" />
-      <p-binpick :show="picking !== null" :bins="bins" :type="ripe ? 'sale' : undefined" @update:show="picking = null" @pick="(b: Bin) => aim(b, picking!)" />
+      <p-binpick :show="picking !== null" :bins="bins" :types="ripe ? ['sale'] : undefined" @update:show="picking = null" @pick="(b: Bin) => aim(b, picking!)" />
       <p-sheet v-model:show="whyOn" title="还没养好就拿出来"><view class="col"><text class="m">这些雪茄还没养够天数，请写原因，会记在移动单上。</text><input v-model="why" class="inp" maxlength="100" placeholder="原因（必填）" /></view><template #foot><view :class="['btn', { dis: !why.trim() }]" role="button" @tap="why.trim() && send()">提交</view></template></p-sheet>
     </template>
   </p-page>
@@ -23,7 +23,7 @@
 import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Batch, type Bin } from '@/api/erp'
-import { stockBin, binName, free, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, binName, free, loadBins, mergeReceived, stockOf, unripeBin } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { can } from '@/stores/session'
 import { settings } from '@/stores/settings'
@@ -64,8 +64,8 @@ const todo = computed(() => {
   }
   return [...by.values()]
 })
-/** 没养好就离开养护柜 */
-const early = (r: Row) => r.batch.care_left > 0 && !!bin(r.to) && bin(r.to)!.effective_type !== 'care'
+/** 没养好就离开收货区、养护柜 */
+const early = (r: Row) => r.batch.care_left > 0 && !!bin(r.to) && !unripeBin(bin(r.to))
 
 const scan = useScan(async (code) => {
   const b = stockBin(bins.value, code)
@@ -126,7 +126,7 @@ function aim(b: Bin, old: number) {
   const list = st.value.rows.filter((r) => r.to === old)
   const err = ripe.value && b.effective_type !== 'sale' ? `${b.code} 是${binName[b.effective_type]}，要放销售柜`
     : list.some((r) => r.batch.location_id === b.id) ? `商品就在 ${b.code}，请扫另一个柜`
-      : b.effective_type !== 'care' && list.some((r) => r.batch.care_left > 0) && !can('erp.stock.shift.force') ? '还没养好，只能放养护柜（你没有提前拿出来的权限）' : ''
+      : !unripeBin(b) && list.some((r) => r.batch.care_left > 0) && !can('erp.stock.shift.force') ? '还没养好，只能放养护柜（你没有提前拿出来的权限）' : ''
   if (err) {
     if (picking.value === null) throw new Error(err)
     return toast(err)
@@ -155,14 +155,17 @@ async function send() {
   busy = false
   if (!r) return
   draft.done()
-  if (!(await confirm(`已移动 ${n} 支`, '', '继续做单', '回首页'))) return home()
+  const subs = [...new Set(r.data.items.filter((i) => i.root_no).map((i) => i.batch_no))]
+  if (!(await confirm(`已移动 ${n} 支`, subs.length ? `子批次号：${subs.join('、')}` : '', '继续做单', '回首页'))) return home()
   uni.redirectTo({ url: `/pages/stock/move${ripe.value ? '?ripe=1' : ''}` })
 }
 
 onLoad(async (q: any) => {
   ripe.value = q.ripe === '1'
   draft = useDraft(ripe.value ? 'mature' : 'move', st, `/pages/stock/move${ripe.value ? '?ripe=1' : ''}`, () => (st.value.rows.length ? { title: ripe.value ? '养护转销售' : '货位移动', sub: st.value.rows[0].batch.goods_name, note: `${sum.value} 支` } : null))
-  ;[bins.value, stock.value] = await Promise.all([loadBins(true), stockOf()])
+  const [allBins, batches] = await Promise.all([loadBins(true), stockOf()])
+  bins.value = allBins
+  stock.value = mergeReceived(batches)
   // 草稿里的批次换成现在的；已经没有的去掉，数量超过现有的减到现有
   const kept: Row[] = []
   for (const r of st.value.rows) {

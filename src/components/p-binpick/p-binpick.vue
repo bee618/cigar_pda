@@ -10,9 +10,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { Bin } from '@/api/erp'
-const props = defineProps<{ show: boolean; bins: Bin[]; type?: string }>()
+const props = defineProps<{ show: boolean; bins: Bin[]; types?: string[] }>()
 const emit = defineEmits(['update:show', 'pick'])
 const kw = ref('')
-const list = computed(() => props.bins.filter((b) => b.effective_type !== 'rent' && (!props.type || b.effective_type === props.type) && b.code.toLowerCase().includes(kw.value.trim().toLowerCase())).slice(0, 60))
+const list = computed(() => props.bins.filter((b) => b.effective_type !== 'rent' && (!props.types || props.types.includes(b.effective_type)) && b.code.toLowerCase().includes(kw.value.trim().toLowerCase())).slice(0, 60))
 </script>
 <style lang="scss" scoped>.r { min-height: p(52); border-bottom: 1px solid $line; }</style>
