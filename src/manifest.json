@@ -2,8 +2,8 @@
     "name" : "雪茄馆 PDA",
     "appid" : "__UNI__9D5E1EA",
     "description" : "雪茄馆仓库 PDA：点单、拣货、入库、调拨、盘点",
-    "versionName" : "1.0.9",
-    "versionCode" : "109",
+    "versionName" : "1.0.11",
+    "versionCode" : "111",
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -36,7 +36,8 @@
                     "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
                     "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>",
                     "<uses-permission android:name=\"android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS\"/>",
-                    "<uses-permission android:name=\"android.permission.QUERY_ALL_PACKAGES\"/>"
+                    "<uses-permission android:name=\"android.permission.QUERY_ALL_PACKAGES\"/>",
+                    "<uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\"/>"
                 ]
             },
             "sdkConfigs" : {},

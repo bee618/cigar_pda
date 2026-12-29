@@ -50,9 +50,10 @@
         <p-kv k="数字密码" :v="hasPin ? '修改' : '去设置'" c="blue" arr @go="openPin" />
       </template>
       <p-kv k="离开多久要画手势" :v="`${settings.lockAfter} 分钟`" c="blue" arr @go="pickLock" />
-      <p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /><p-kv k="版本" :v="version" /></view>
+      <p-kv :k="session.user?.nickname || session.user?.username || ''" v="退出登录" c="red" @go="logout" /><p-kv k="版本" :v="update.release ? `${VERSION}，有新版本 ${update.release.version_name}` : VERSION" c="blue" arr @go="askUpdate" /></view>
     <view v-if="can('cigar-store.pos.index')" class="hint">确认方式：换会员、退货、招待出库这些要确认本人的时候，先出来手势还是数字密码。数字密码就是 iPad 上的操作密码，是同一个。解锁 PDA 一直用手势。</view>
     <template #over>
+      <p-update />
       <p-sheet v-model:show="pinOn" :title="hasPin ? '修改数字密码' : '设置数字密码'">
         <view class="col">
           <input v-model="f.login" class="inp" password placeholder="登录密码" />
@@ -67,19 +68,19 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import manifest from '@/manifest.json'
 import { auth, pos } from '@/api/pos'
 import { can, clearLogin, session } from '@/stores/session'
 import { settings } from '@/stores/settings'
 import { lock } from '@/stores/lock'
+import { checkUpdate, update } from '@/stores/update'
 import { background, readBackground, switchBackground, trial, tryNotice } from '@/stores/notice'
 import { askBackground, backgroundAllowed, openNotice, whyNoNotice } from '@/utils/notify'
 import { listenBroadcast, useBroadcastOutput } from '@/utils/scanner'
+import { VERSION } from '@/utils/update-native'
 import { useScan } from '@/utils/use-scan'
 import { tryVoice } from '@/utils/speak'
 import { beep, choose, confirm, go, toast } from '@/utils/ui'
 
-const version = manifest.versionName
 const last = ref('')
 const VOICES = { all: '全部读', error: '只读错误', off: '关' }
 async function pickVoice() {
@@ -142,6 +143,9 @@ function listenBeep() {
 }
 function mode() { settings.scanMode = settings.scanMode === 'broadcast' ? 'keyboard' : 'broadcast'; listenBroadcast() }
 function setOut() { useBroadcastOutput(); toast('已发给扫描头，扫一个条码试试') }
+async function askUpdate() {
+  try { if (!(await checkUpdate())) toast('已经是最新版本') } catch (e: any) { toast(e.message) }
+}
 async function logout() {
   if (!(await confirm('退出登录？', '没提交的单据还在这台 PDA 上，下次登录可以接着做。', '退出'))) return
   await auth.logout().catch(() => {})

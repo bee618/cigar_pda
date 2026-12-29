@@ -2,7 +2,7 @@
   <view class="lg">
     <view><view class="t">雪茄馆 PDA</view><view class="m">用后台账号登录，能用哪些功能由角色权限决定。登录后一直有效，平时画手势就行</view></view>
     <view class="col"><text class="m">账号</text><input v-model="name" class="inp" placeholder="后台账号" /></view>
-    <view class="col"><text class="m">密码</text><input v-model="pwd" class="inp" password placeholder="登录密码" @confirm="login" /></view>
+    <view class="col"><text class="m">密码</text><input v-model="pwd" class="inp" password :focus="known" placeholder="登录密码" @confirm="login" /></view>
     <fx-captcha v-if="ready" ref="cap" v-model="captcha" :username="name.trim()" @required="(v: boolean) => (need = v)" />
     <view class="row"><view :class="['btn', { dis: busy }]" role="button" @tap="login">{{ busy ? '登录中' : '登录' }}</view></view>
     <view class="link" role="button" @tap="edit = !edit">{{ edit ? '收起服务器地址' : '服务器地址' }}</view>
@@ -22,7 +22,11 @@ import { saveBase, saveCodes, saveOutlet, saveToken, saveUser, session } from '@
 import { home, toast } from '@/utils/ui'
 
 const version = manifest.versionName
-const name = ref(session.user?.username || '')
+/** 上次填的账号，没登录成功的也记住 */
+const NAME = 'pda.name'
+const name = ref<string>(uni.getStorageSync(NAME) || session.user?.username || '')
+/** 账号已经有了，直接输密码 */
+const known = !!name.value
 const pwd = ref('')
 const base = ref(session.base)
 const busy = ref(false)
@@ -52,6 +56,7 @@ async function login() {
   if (!name.value.trim() || !pwd.value) return toast('请输入账号和密码')
   if (need.value && !captcha.value) return toast('请先完成验证码')
   busy.value = true
+  uni.setStorageSync(NAME, name.value.trim())
   try {
     const r = await auth.login(name.value.trim(), pwd.value, captcha.value)
     saveToken(r.token)
