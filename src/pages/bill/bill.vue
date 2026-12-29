@@ -24,7 +24,7 @@
         <view v-if="row" class="ex">
           <p-kv k="货位" :v="bin(row.bin)?.code || '请选择'" c="blue" arr @go="binOn = true" />
           <template v-if="editBatch(line(row))">
-            <p-kv k="批次号"><input v-model="f.batch_no" class="ri" maxlength="64" :placeholder="line(row).batchManage ? '必填' : '不填自动编号'" /><text class="link" role="button" @tap="f.batch_no = today().replace(/-/g, '')">生成</text></p-kv>
+            <p-kv k="批次号"><input v-model="f.batch_no" class="ri" maxlength="58" :placeholder="line(row).batchManage ? '必填' : '不填自动编号'" /><text class="link" style="margin-right: 24rpx" role="button" @tap="pickBatch">选已有</text><text class="link" role="button" @tap="newBatch">生成</text></p-kv>
             <picker mode="date" :value="f.produce_date || today()" @change="(e: any) => (f.produce_date = e.detail.value)"><p-kv k="生产日期" :v="f.produce_date || (line(row).expiryManage ? '和有效期填一个' : '选填')" c="blue" arr /></picker>
             <picker mode="date" :value="f.expiry_date || today()" @change="(e: any) => (f.expiry_date = e.detail.value)"><p-kv k="有效期至" :v="f.expiry_date || '选填'" c="blue" arr /></picker>
           </template>
@@ -32,7 +32,7 @@
           <view class="row"><view v-if="isIn" class="link" role="button" @tap="split">再加一个{{ kind === 'transfer-in' ? '货位' : '批次' }}</view><view v-if="row.qty === 0 || line(row).wait === null || many(row)" class="link c-red" role="button" @tap="remove">删掉这行</view></view>
         </view>
       </p-qty>
-      <p-binpick v-model:show="binOn" :bins="bins" :type="row && isIn && kind !== 'transfer-in' && line(row).careDays ? 'care' : undefined" @pick="pickBin" />
+      <p-binpick v-model:show="binOn" :bins="bins" :types="row && isIn && kind !== 'transfer-in' && line(row).careDays ? ['receive', 'care'] : undefined" @pick="pickBin" />
       <p-sheet v-model:show="listOn" :title="st.other || kind === 'direct-out' ? '选原因' : '选供应商'">
         <view class="col"><input v-if="listKind === 'supplier'" v-model="kw" class="inp" placeholder="供应商名称" confirm-type="search" @confirm="openSuppliers" /><view v-for="s in options" :key="s.id" class="op" role="button" @tap="pickOption(s)">{{ s.name }}</view><p-empty v-if="!options.length" text="没有找到" /></view>
       </p-sheet>
@@ -55,7 +55,7 @@ import { computed, reactive, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { erp, type Batch, type Bin } from '@/api/erp'
 import { fromSku, purchaseItem, sources, TITLES, WHERE, type Kind, type Line, type Row, type Source } from './kinds'
-import { stockBin, binName, guideBin, loadBins, stockOf } from '@/stores/bins'
+import { stockBin, binName, guideBin, loadBins, stockOf, unripeBin } from '@/stores/bins'
 import { useDraft } from '@/stores/drafts'
 import { allow, BUY, can, OTHER_IN } from '@/stores/session'
 import { settings } from '@/stores/settings'
@@ -100,9 +100,9 @@ const editBatch = (l: Line) => (kind.value === 'order-in' || kind.value === 'dir
 const hasBatch = (l: Line) => editBatch(l) || !!l.note
 const missing = (r: Row) => (line(r).batchManage && !r.batch_no ? '要填批次号' : line(r).expiryManage && !r.expiry_date && !r.produce_date ? '要填有效期' : '')
 
-/** 没有指定货位时放哪 / 从哪拿 */
+/** 没有指定货位时放哪 / 从哪拿。采购入库、其他入库先放收货区 */
 function guide(l: Line): number {
-  if (isIn.value) return kind.value !== 'direct-in' && !settings.guide ? 0 : guideBin(bins.value, stock.value, l.sku_id, l.careDays ? 'care' : 'sale')
+  if (isIn.value) return kind.value !== 'direct-in' && !settings.guide ? 0 : guideBin(bins.value, stock.value, l.sku_id, kind.value !== 'transfer-in' ? 'receive' : l.careDays ? 'care' : 'sale')
   return [...stock.value].sort((a, b) => a.in_at.localeCompare(b.in_at)).find((b) => b.sku_id === l.sku_id)?.location_id || 0
 }
 const newRow = (l: Line, binId: number, copy?: Row): Row => {
@@ -146,10 +146,10 @@ const scan = useScan(async (code) => {
   return [`${l.name} +${add}`, isIn.value ? `放到 ${bin(binId)!.code}` : '']
 }, '扫商品条码', () => (row.value || binOn.value || listOn.value || reviewOn.value ? '先关掉弹窗再扫' : !ready.value ? '还没加载完' : ''))
 
-/** 要养护的新货只能放养护柜（调拨的按批次养护进度，由后端判断） */
+/** 要养护的新货只能放收货区、养护柜（调拨的按批次养护进度，由后端判断） */
 function checkBin(l: Line, binId: number) {
   const b = bin(binId)!
-  if (isIn.value && kind.value !== 'transfer-in' && l.careDays && b.effective_type !== 'care') throw new Error(`${l.name} 要养护 ${l.careDays} 天，不能放 ${b.code}（${binName[b.effective_type]}）`)
+  if (isIn.value && kind.value !== 'transfer-in' && l.careDays && !unripeBin(b)) throw new Error(`${l.name} 要养护 ${l.careDays} 天，不能放 ${b.code}（${binName[b.effective_type]}）`)
 }
 const same = (l: Line, c: string) => l.barcode.toLowerCase() === c || l.code.toLowerCase() === c
 async function findLine(code: string): Promise<Line> {
@@ -191,6 +191,16 @@ function pickBin(b: Bin) {
     row.value!.bin = b.id
     binOn.value = false
   } catch (e: any) { toast(e.message) }
+}
+/** 日期 + 4 位流水号 */
+async function newBatch() { f.batch_no = await erp.nextBatchNo() }
+/** 和以前入库的是同一批：选以前的批次号 */
+async function pickBatch() {
+  const list = await erp.recentBatches(line(row.value!).sku_id)
+  if (!list.length) return toast('这个商品还没有入过库')
+  const top = list.slice(0, 6)
+  const n = await choose(top.map((b) => `${b.batch_no}（${b.in_at.slice(5, 10)} 入 ${b.qty} 支）`))
+  if (n >= 0) f.batch_no = top[n].batch_no
 }
 function split() {
   keep()

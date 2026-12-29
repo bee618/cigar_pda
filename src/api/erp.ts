@@ -6,11 +6,11 @@ export interface Sku {
   sku_id: number; goods_name: string; code: string; spec: string; barcode: string; unit: string; pack_qty: number; pack_unit: string; image: string
   care_days: number; batch_manage: number; expiry_manage: number; ref_cost: number; last_cost: number; cost: number; status: number
 }
-export interface Bin { id: number; code: string; path: string; kind: 'zone' | 'bin'; effective_type: 'care' | 'sale' | 'rent' | 'other'; is_default_care: number; is_default_sale: number; status: number; qty: number }
+export interface Bin { id: number; code: string; path: string; kind: 'zone' | 'bin'; effective_type: 'receive' | 'care' | 'sale' | 'rent' | 'other'; is_default_receive: number; is_default_care: number; is_default_sale: number; status: number; qty: number }
 /** 货位上的一个批次 */
 export interface Batch {
   id: number; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string; care_days: number
-  location_id: number; location_name: string; location_type: string; batch_no: string; remain_qty: number; locked_qty: number; care_left: number; in_at: string; expiry_date: string
+  location_id: number; location_name: string; location_type: string; batch_no: string; root_no: string; sub_no: number; remain_qty: number; locked_qty: number; care_left: number; in_at: string; expiry_date: string
 }
 export interface OrderItem { id: number; sku_id: number; unit_type: number; rate: number; pcs: number; received_qty: number; wait_pcs: number; price: number | null; discount: number; sku: Sku | null }
 export interface PurchaseOrder { id: number; no: string; supplier_id: number; supplier_name: string; outlet_id: number; status: number; status_text: string; biz_date: string; created_at: string; items: OrderItem[] }
@@ -63,7 +63,12 @@ export const erp = {
   reasons: (dir: 'in' | 'out') => http.get<string[]>(`erp/stock/other-${dir}/reasons`),
   otherIn: (data: any) => http.post('erp/stock/other-in/create', { ...outlet(), ...data }, quiet),
   otherOut: (data: any) => http.post('erp/stock/other-out/create', { ...outlet(), ...data }, quiet),
-  shift: (items: Array<{ batch_id: number; to_location_id: number; qty: number; remark?: string }>) => http.post('erp/stock/shift/create', { ...outlet(), type: 1, remark: 'PDA', items }, quiet),
+  /** 新的批次号：日期 + 4 位流水号 */
+  nextBatchNo: () => http.get<string>('erp/stock/batch-record/next'),
+  /** 这个商品在本店最近用过的总批次号 */
+  recentBatches: (sku_id: number) => http.get<Array<{ batch_no: string; in_at: string; qty: number }>>('erp/stock/batch-record/recent', { ...outlet(), sku_id }),
+  /** 从收货区移走的，返回的明细里 batch_no 是带后缀的子批次号、root_no 是总批次号 */
+  shift: (items: Array<{ batch_id: number; to_location_id: number; qty: number; remark?: string }>) => http.post<{ items: Array<{ batch_no: string; root_no: string }> }>('erp/stock/shift/create', { ...outlet(), type: 1, remark: 'PDA', items }, quiet),
 
   picks: (state: 'wait' | 'picked') => http.all<PickOrder>('erp/stock/pick/index', { ...outlet(), state }),
   pick: (id: number) => http.get<PickOrder>(`erp/stock/pick/info/${id}`),
