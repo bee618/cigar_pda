@@ -19,6 +19,7 @@
     </view>
     <template #foot><view class="tb"><view v-for="x in tabs" :key="x.k" :class="['ti', { on: tab === x.k }]" role="button" @tap="tab = x.k"><p-icon :n="x.i" :color="tab === x.k ? '#1560bd' : '#535a64'" /><text>{{ x.n }}</text></view></view></template>
     <template #over>
+      <p-update />
       <p-sheet v-model:show="choosing" title="选常用功能"><view class="wrap"><view v-for="t in tiles" :key="t.k" :class="['opt', { on: favKeys.includes(t.k) }]" role="button" @tap="toggle(t.k)">{{ t.n }}</view></view></p-sheet>
       <p-sheet v-model:show="outletsOn" title="换门店"><view v-for="o in outlets" :key="o.id" class="ol row" role="button" @tap="change(o)"><text>{{ o.name }}</text><p-icon v-if="o.id === session.outletId" n="ok" color="#1560bd" /></view></p-sheet>
     </template>
@@ -34,6 +35,7 @@ import { allow, BUY, OTHER_IN, PICK, REFUND, saveOutlet, session } from '@/store
 import { notice } from '@/stores/notice'
 import { settings } from '@/stores/settings'
 import { lock } from '@/stores/lock'
+import { autoUpdate } from '@/stores/update'
 import { askBackground, backgroundAllowed } from '@/utils/notify'
 import { confirm, go } from '@/utils/ui'
 
@@ -87,7 +89,7 @@ async function askOnce() {
   asked = true
   if (await confirm('允许后台运行？', '不允许的话，锁屏或切到别的应用后收不到新订单。不需要提醒的，到系统设置里关掉“新订单提醒”。', '去允许')) askBackground()
 }
-onShow(() => { here = true; refresh(); askOnce() })
+onShow(() => { here = true; refresh(); askOnce(); autoUpdate() })
 onHide(() => { here = false })
 watch(() => lock.on, (on) => { if (!on && here) askOnce() })
 watch(() => notice.tick, () => { if (here) refresh() })
