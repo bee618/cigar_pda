@@ -19,6 +19,8 @@
     { "path": "pages/take/list" },
     { "path": "pages/take/count" },
     { "path": "pages/return/list" },
+    { "path": "pages/return/new" },
+    { "path": "pages/return/detail" },
     { "path": "pages/return/receive" },
     { "path": "pages/asset/list" },
     { "path": "pages/asset/count" },

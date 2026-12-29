@@ -60,4 +60,6 @@ export const allow = (rule: string) => rule.split('|').some((x) => x.split('&').
 /** 直接入库分两种：采购入库要能看成本、选供应商；其他入库不用 */
 export const BUY = 'erp.purchase.in.create&erp.cost.view&erp.supplier.index'
 export const OTHER_IN = 'erp.stock.other-in.index&erp.stock.other-in.create'
+/** 售后：发起、收货、同意、拒绝 */
+export const REFUND = 'cigar-store.pos.index&cigar-store.pos.refund'
 export const PICK = 'erp.stock.pick.index&erp.stock.pick.out'

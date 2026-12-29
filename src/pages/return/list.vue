@@ -1,37 +1,68 @@
 <template>
-  <p-page title="售后入库" :scan="scan" mode="单号" ph="订单号、售后单号、手机号">
+  <p-page title="售后" :scan="scan" mode="单号" ph="订单号、售后单号、手机号" @more="more">
+    <template #top><view class="bar"><p-seg v-model="status" :items="tabs" /></view></template>
     <view class="list">
-      <p-li v-for="a in list" :key="a.id" :t="`${a.type_text} · 尾号 ${a.order_no.slice(-4)}`" :l="`${a.source === 'member' ? '顾客申请' : a.creator_name} · ${a.created_at.slice(5, 16)}`" :r="yuan(a.amount)" @go="go(`/pages/return/receive?id=${a.id}`)"><template #tag><text class="tag w">等收货</text></template><text class="m">{{ (a.lines || []).map((l) => `${l.goods_name}×${l.qty}`).join('、') }}</text><text class="m">{{ a.reason }}</text></p-li>
-      <p-empty v-if="loaded && !list.length" text="没有等收货的售后单" />
+      <p-li v-for="a in list" :key="a.id" :t="`${a.type_text} · 尾号 ${a.order_no.slice(-4)}`" :l="`${a.source === 'member' ? '顾客申请' : a.creator_name} · ${a.created_at.slice(5, 16)}`" :r="a.amount ? yuan(a.amount) : ''" @go="open(a)"><template #tag><text :class="['tag', a.status === 0 ? 'w' : a.status === 1 ? 'g' : '']">{{ a.status_text }}</text></template><text v-if="a.lines && a.lines.length" class="m">{{ a.lines.map((l) => `${l.goods_name}×${l.qty}`).join('、') }}</text><text class="m">{{ a.reason }}</text></p-li>
+      <p-empty v-if="loaded && !list.length" :text="status ? '没有售后单' : '没有待处理的售后单'" />
     </view>
-    <view class="hint">顾客直接把货拿来退的，扫小票上的单号就能退。</view>
+    <view class="hint">新的售后：扫小票上的单号，或在“订单查询”里打开订单点“售后”。</view>
   </p-page>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { pos, RETURNS, type Aftersale } from '@/api/pos'
+import { pos, type Aftersale } from '@/api/pos'
+import { canAftersale } from '@/utils/aftersale'
 import { useScan } from '@/utils/use-scan'
 import { choose, go, yuan } from '@/utils/ui'
 
 const list = ref<Aftersale[]>([])
+const status = ref(0)
+const pending = ref(0)
 const loaded = ref(false)
+const tabs = computed(() => [{ k: 0, n: `待处理${pending.value ? ` ${pending.value}` : ''}` }, { k: 1, n: '已完成' }, { k: 2, n: '已拒绝' }])
+let page = 1
+let pages = 1
+let busy = false
+async function load() {
+  const at = status.value
+  const r = await pos.aftersales({ status: at, page: 1 })
+  if (at !== status.value) return
+  page = 1
+  pages = r.pageInfo.totalPage
+  list.value = r.items
+  pending.value = r.extra.pending
+  loaded.value = true
+}
+async function more() {
+  if (busy || page >= pages) return
+  busy = true
+  const at = status.value
+  try {
+    const r = await pos.aftersales({ status: at, page: page + 1 })
+    if (at !== status.value) return
+    page++
+    list.value = [...list.value, ...r.items.filter((a) => !list.value.some((x) => x.id === a.id))]
+  } finally { busy = false }
+}
+const open = (a: Aftersale) => go(`/pages/return/detail?id=${a.id}`)
 const scan = useScan(async (code) => {
   const c = code.toLowerCase()
-  const a = list.value.find((x) => [x.order_no, x.apply_no].some((n) => n.toLowerCase() === c))
+  // 有待处理的先处理完，才能再建新的
+  const waits = (await pos.aftersales({ status: 0, keyword: code })).items
+  const a = waits.find((x) => [x.order_no, x.apply_no].some((n) => n.toLowerCase() === c))
   if (a) {
-    go(`/pages/return/receive?id=${a.id}`)
+    open(a)
     return
   }
-  // 上齐、取走、送达以后才能退货，没上齐的在 iPad 上取消
   const found = (await pos.orders({ keyword: code, page: 1 })).items
-  const orders = found.filter((o) => o.fulfil_status === 2 && o.status !== 3)
-  if (!orders.length) throw new Error(found.length ? '订单还没上齐或已经取消，不能退货' : `没有查到 ${code}`)
+  const orders = found.filter(canAftersale)
+  if (!orders.length) throw new Error(found.length ? '订单还没上齐或已经取消，不能售后' : `没有查到 ${code}`)
   const n = orders.length > 1 ? await choose(orders.slice(0, 6).map((o) => `尾号 ${o.order_no.slice(-4)} ${o.created_at.slice(5, 16)} ${yuan(o.payable_amount)}`)) : 0
-  if (n >= 0) go(`/pages/return/receive?order=${orders[n].id}`)
+  if (n < 0) return
+  const o = orders[n]
+  go(o.pending_aftersale ? `/pages/return/detail?id=${o.pending_aftersale.id}` : `/pages/return/new?order=${o.id}`)
 }, '扫小票上的单号，或直接点')
-onShow(async () => {
-  list.value = (await pos.aftersales()).items.filter((a) => RETURNS.includes(a.type) && !a.is_cancel)
-  loaded.value = true
-})
+watch(status, () => { list.value = []; loaded.value = false; load() })
+onShow(load)
 </script>
