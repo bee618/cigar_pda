@@ -69,9 +69,11 @@ function refresh() {
   for (const k of Object.keys(counts)) counts[k] = 0
   if (!session.token || !session.outletId) return
   const has = (k: string) => tiles.value.some((t) => t.k === k)
+  // 拣货出库、放回柜里都要用，只取一次
+  const waits = has('pick') ? erp.picks('wait') : Promise.resolve([])
   const jobs: Array<[string, () => Promise<number>]> = [
     ['orderIn', async () => (await erp.orderLines()).length], ['transferIn', async () => (await erp.waitIn()).length], ['transferOut', async () => (await erp.waitOut()).length],
-    ['pick', async () => (await erp.picks('wait')).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length], ['return', async () => (await pos.aftersales({ status: 0, pageSize: 1 })).extra.pending], ['asset', async () => (await erp.assetTakes()).length],
+    ['pick', async () => (await waits).length], ['putBack', async () => [...(await waits), ...(await erp.picks('picked'))].filter((o) => o.picked > 0).length], ['take', async () => (await erp.takes()).filter((t) => t.status === 1).length], ['return', async () => (await pos.aftersales({ status: 0, pageSize: 1 })).extra.pending], ['asset', async () => (await erp.assetTakes()).length],
     ['mature', async () => (await erp.batches({ location_type: 'care' })).filter((b) => b.care_left === 0 && b.remain_qty > b.locked_qty).length],
   ]
   const id = session.outletId
