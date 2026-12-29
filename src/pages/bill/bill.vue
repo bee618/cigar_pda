@@ -24,7 +24,7 @@
         <view v-if="row" class="ex">
           <p-kv k="货位" :v="bin(row.bin)?.code || '请选择'" c="blue" arr @go="binOn = true" />
           <template v-if="editBatch(line(row))">
-            <p-kv k="批次号"><input v-model="f.batch_no" class="ri" maxlength="58" :placeholder="line(row).batchManage ? '必填' : '不填自动编号'" /><text class="link" style="margin-right: 24rpx" role="button" @tap="pickBatch">选已有</text><text class="link" role="button" @tap="f.batch_no = today().replace(/-/g, '')">生成</text></p-kv>
+            <p-kv k="批次号"><input v-model="f.batch_no" class="ri" maxlength="58" :placeholder="line(row).batchManage ? '必填' : '不填自动编号'" /><text class="link" style="margin-right: 24rpx" role="button" @tap="pickBatch">选已有</text><text class="link" role="button" @tap="newBatch">生成</text></p-kv>
             <picker mode="date" :value="f.produce_date || today()" @change="(e: any) => (f.produce_date = e.detail.value)"><p-kv k="生产日期" :v="f.produce_date || (line(row).expiryManage ? '和有效期填一个' : '选填')" c="blue" arr /></picker>
             <picker mode="date" :value="f.expiry_date || today()" @change="(e: any) => (f.expiry_date = e.detail.value)"><p-kv k="有效期至" :v="f.expiry_date || '选填'" c="blue" arr /></picker>
           </template>
@@ -192,6 +192,8 @@ function pickBin(b: Bin) {
     binOn.value = false
   } catch (e: any) { toast(e.message) }
 }
+/** 日期 + 4 位流水号 */
+async function newBatch() { f.batch_no = await erp.nextBatchNo() }
 /** 和以前入库的是同一批：选以前的批次号 */
 async function pickBatch() {
   const list = await erp.recentBatches(line(row.value!).sku_id)

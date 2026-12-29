@@ -63,6 +63,8 @@ export const erp = {
   reasons: (dir: 'in' | 'out') => http.get<string[]>(`erp/stock/other-${dir}/reasons`),
   otherIn: (data: any) => http.post('erp/stock/other-in/create', { ...outlet(), ...data }, quiet),
   otherOut: (data: any) => http.post('erp/stock/other-out/create', { ...outlet(), ...data }, quiet),
+  /** 新的批次号：日期 + 4 位流水号 */
+  nextBatchNo: () => http.get<string>('erp/stock/batch-record/next'),
   /** 这个商品在本店最近用过的总批次号 */
   recentBatches: (sku_id: number) => http.get<Array<{ batch_no: string; in_at: string; qty: number }>>('erp/stock/batch-record/recent', { ...outlet(), sku_id }),
   /** 从收货区移走的，返回的明细里 batch_no 是带后缀的子批次号、root_no 是总批次号 */
