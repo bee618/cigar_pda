@@ -12,7 +12,7 @@ export interface Batch {
   id: number; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string; care_days: number
   location_id: number; location_name: string; location_type: string; batch_no: string; root_no: string; sub_no: number; remain_qty: number; locked_qty: number; care_left: number; in_at: string; expiry_date: string
 }
-export interface OrderItem { id: number; sku_id: number; unit_type: number; rate: number; pcs: number; received_qty: number; wait_pcs: number; price: number | null; discount: number; sku: Sku | null }
+export interface OrderItem { id: number; sku_id: number; unit_type: number; unit_name: string; rate: number; pcs: number; received_qty: number; wait_pcs: number; price: number | null; discount: number; sku: Sku | null }
 export interface PurchaseOrder { id: number; no: string; supplier_id: number; supplier_name: string; outlet_id: number; status: number; status_text: string; biz_date: string; created_at: string; items: OrderItem[] }
 export interface TransferLine {
   id: number; sku_id: number; goods_name: string; sku_name: string; sku_code: string; barcode: string; image: string; unit: string; pack_qty: number; pack_unit: string; care_days: number

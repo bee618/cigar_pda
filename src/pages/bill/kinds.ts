@@ -24,7 +24,8 @@ export const fromSku = (s: Sku, id: number): Line => ({
   id, sku_id: s.sku_id, name: s.goods_name, spec: s.spec, code: s.code, barcode: s.barcode, image: s.image, unit: s.unit, pack: s.pack_qty, packUnit: s.pack_unit || '盒',
   wait: null, plan: 0, got: 0, careDays: s.care_days, batchManage: s.batch_manage === 1, expiryManage: s.expiry_manage === 1, note: '', price: can('erp.cost.view') ? s.last_cost || s.ref_cost : null,
 })
-const fromOrder = (i: OrderItem): Line => ({ ...fromSku(i.sku!, i.id), wait: i.wait_pcs, plan: i.pcs, got: i.received_qty, item: i })
+/** 一个商品可以有几种盒规：订单按盒买的，每盒支数按订单这一行的，不用商品默认的 */
+const fromOrder = (i: OrderItem): Line => ({ ...fromSku(i.sku!, i.id), ...(i.unit_type === 1 ? { pack: i.rate, packUnit: i.unit_name } : {}), wait: i.wait_pcs, plan: i.pcs, got: i.received_qty, item: i })
 const fromTransfer = (l: TransferLine, dir: 'in' | 'out'): Line => ({
   id: l.id, sku_id: l.sku_id, name: l.goods_name, spec: l.sku_name, code: l.sku_code, barcode: l.barcode, image: l.image, unit: l.unit, pack: l.pack_qty, packUnit: l.pack_unit || '盒',
   wait: dir === 'in' ? l.open_pcs : l.pcs - l.out_pcs, plan: l.pcs, got: dir === 'in' ? l.pcs - l.open_pcs : l.out_pcs,
@@ -48,5 +49,5 @@ export function purchaseItem(l: Line, r: Row) {
   const i = l.item
   if (!i) return { ...base, unit_type: 0, qty: r.qty, price: l.price ?? 0 }
   const whole = i.unit_type === 1 && r.qty % i.rate === 0
-  return { ...base, order_item_id: i.id, unit_type: whole ? 1 : 0, qty: whole ? r.qty / i.rate : r.qty, price: whole ? i.price ?? 0 : Math.round((i.price ?? 0) / i.rate), discount: i.discount }
+  return { ...base, order_item_id: i.id, unit_type: whole ? 1 : 0, rate: whole ? i.rate : 1, qty: whole ? r.qty / i.rate : r.qty, price: whole ? i.price ?? 0 : Math.round((i.price ?? 0) / i.rate), discount: i.discount }
 }
