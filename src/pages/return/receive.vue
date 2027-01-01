@@ -154,7 +154,7 @@ onLoad(async (q: any) => {
   if (a) reason.value = a.reason
   const asked = a && new Map((a.lines || []).map((l) => [l.line_id, l.qty]))
   lines.value = (order.lines || []).map((l) => ({
-    id: l.id, name: l.goods_name, spec: l.sku_name, image: l.image, barcode: l.barcode, erp: order.stock_book === 'erp' && l.batch_stock === 1,
+    id: l.id, name: l.goods_name, spec: [l.sku_name, l.options_text].filter(Boolean).join(' · '), image: l.image, barcode: l.barcode, erp: order.stock_book === 'erp' && l.batch_stock === 1,
     bins: [...new Set((l.batches || []).map((b) => b.location_code).filter(Boolean))].join('、'),
     qty: l.qty, amount: l.amount, max: asked ? asked.get(l.id) || 0 : l.qty - (l.returned_qty || 0) - (l.refunded_qty || 0), good: 0, check: 0, broken: 0,
   })).filter((l) => l.max > 0)

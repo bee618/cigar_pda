@@ -1,3 +1,4 @@
+import type { OptGroup } from '@/utils/options'
 import { http } from '@/utils/http'
 import { session } from '@/stores/session'
 import { encryptPassword, PURPOSE_GESTURE_CONFIRM, PURPOSE_GESTURE_NEW, PURPOSE_LOGIN, PURPOSE_PIN_LOGIN, PURPOSE_PIN_NEW, PURPOSE_POS_CONFIRM } from '@/utils/crypto'
@@ -8,13 +9,13 @@ export interface Desk {
 }
 export interface Member { id: number; nickname: string; remark_name?: string; phone: string; wallets?: Array<{ name: string; unit: string; balance: number }> }
 export interface MenuSku { id: number; name: string; barcode: string; price: number; stock: number | null; available: boolean; pack_qty: number; pack_unit: string }
-export interface MenuGoods { id: number; name: string; images: string[]; unit: string; available: boolean; is_private: number; skus: MenuSku[] }
+export interface MenuGoods { id: number; name: string; images: string[]; unit: string; available: boolean; is_private: number; skus: MenuSku[]; options?: OptGroup[] }
 export interface MenuCategory { id: number; name: string; goods: MenuGoods[]; children: MenuCategory[] }
 export interface MenuCombo { id: number; name: string; price: number; available: boolean; image?: string; items: Array<{ name: string; sku_name: string; qty: number }> }
 export interface Menu { categories: MenuCategory[]; combos: MenuCombo[] }
 export interface DeskCart { desk_id: number; version: number; items: Array<{ key: string; qty: number; by: string }> }
 export interface OrderLine {
-  id: number; goods_name: string; sku_name: string; image: string; qty: number; returned_qty?: number; refunded_qty?: number; amount: number; unit_price: number; pick_left?: number
+  id: number; goods_name: string; sku_name: string; options_text?: string; image: string; qty: number; returned_qty?: number; refunded_qty?: number; amount: number; unit_price: number; pick_left?: number
   barcode: string; batch_stock: number; batches: Array<{ batch_no: string; qty: number; location_code?: string }>
 }
 export interface Order {
