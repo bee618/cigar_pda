@@ -113,7 +113,7 @@ onLoad(async (q: any) => {
   if (order.pending_aftersale) return uni.redirectTo({ url: `/pages/return/detail?id=${order.pending_aftersale.id}` })
   info.value = order.pay_status ? await pos.refundInfo(order.id) : null
   method.value = refundWays(info.value)[0].k
-  all.value = (order.lines || []).map((l) => ({ id: l.id, name: l.goods_name, spec: l.sku_name, image: l.image, qty: l.qty, left: l.qty - (l.returned_qty || 0) - (l.refunded_qty || 0), amount: l.amount, pick: 0 }))
+  all.value = (order.lines || []).map((l) => ({ id: l.id, name: l.goods_name, spec: [l.sku_name, l.options_text].filter(Boolean).join(' · '), image: l.image, qty: l.qty, left: l.qty - (l.returned_qty || 0) - (l.refunded_qty || 0), amount: l.amount, pick: 0 }))
   setType(types.value[0].k)
   o.value = order
 })

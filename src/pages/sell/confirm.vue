@@ -37,6 +37,7 @@ import { clearSold, count, memberText, picked, sell, total } from '@/stores/sell
 import { placedHere } from '@/stores/notice'
 import { submitBill } from '@/utils/submit'
 import { beep, home, toast, yuan } from '@/utils/ui'
+import { parseKey } from '@/utils/options'
 
 const pack = ref(0)
 const out = ref<OutType>('normal')
@@ -73,7 +74,7 @@ async function place() {
     delivery_mode: sell.deskId ? 'dine_in' : 'pickup', desk_id: sell.deskId || undefined, pack: sell.deskId && normal ? pack.value : 0,
     member_id: !sell.deskId && sell.member ? sell.member.id : undefined, out_type: out.value, out_rate: out.value === 'discount' ? Number(rate.value) : undefined,
     staff_remark: normal ? '' : reason.value, remark: remark.value.trim(),
-    items: picked.value.map((i) => (i.key[0] === 'c' ? { type: 'combo', combo_id: Number(i.key.slice(1)), qty: sell.cart[i.key] } : { type: 'goods', sku_id: Number(i.key.slice(1)), qty: sell.cart[i.key] })),
+    items: picked.value.map((i) => (i.key[0] === 'c' ? { type: 'combo', combo_id: Number(i.key.slice(1)), qty: sell.cart[i.key] } : { type: 'goods', sku_id: parseKey(i.key)!.sku, options: i.options || [], qty: sell.cart[i.key] })),
   }, normal ? null : proof), '订单', (e) => { err.value = e.message; beep('no') })
   busy.value = false
   if (!r) return
